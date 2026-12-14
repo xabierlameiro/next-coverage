@@ -3,8 +3,15 @@ import { join, relative, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { InstalledNext } from "./project.js";
 
-/** Path of the App Router API reference inside the bundled documentation. */
-const API_REFERENCE = join("dist", "docs", "01-app", "03-api-reference");
+/** Where the package ships its documentation. */
+const DOCS_ROOT = join("dist", "docs");
+
+/**
+ * The directories leading from the docs root to the App Router API reference, by identity: each
+ * is matched with its ordering prefix stripped. Through 16.4 they ship as `01-app/03-api-reference`,
+ * from 16.5 as `app/api-reference`; a release that renumbers them needs no edit here.
+ */
+const API_REFERENCE_SEGMENTS = ["app", "api-reference"] as const;
 
 /** Domains the API reference is organised into, after numeric prefixes are stripped. */
 export const DOMAINS = [
@@ -114,6 +121,37 @@ function safeReadDir(dir: string) {
   }
 }
 
+type ReferenceRoot =
+  | { readonly kind: "found"; readonly path: string }
+  | { readonly kind: "missing" }
+  | { readonly kind: "ambiguous"; readonly candidates: readonly string[] };
+
+/**
+ * Follows the reference segments down from the docs root. More than one directory answering to a
+ * segment is refused rather than resolved: no layout ships two, so picking one would be a guess.
+ */
+function locateReference(docsRoot: string): ReferenceRoot {
+  let current = docsRoot;
+  for (const segment of API_REFERENCE_SEGMENTS) {
+    const matches = safeReadDir(current)
+      .filter((entry) => entry.isDirectory() && stripOrderPrefix(entry.name) === segment)
+      .map((entry) => entry.name)
+      // Code-unit order, so the reason reads the same on every machine.
+      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    if (matches.length === 0) return { kind: "missing" };
+    if (matches.length > 1) {
+      return {
+        kind: "ambiguous",
+        candidates: matches.map((name) =>
+          relative(docsRoot, join(current, name)).split(sep).join("/"),
+        ),
+      };
+    }
+    current = join(current, matches[0] as string);
+  }
+  return { kind: "found", path: current };
+}
+
 function walkMarkdown(dir: string, found: string[]): void {
   for (const entry of safeReadDir(dir)) {
     const full = join(dir, entry.name);
@@ -200,16 +238,26 @@ export function deriveSurface(installed: InstalledNext | undefined): SurfaceDeri
     return { status: "unavailable", reason: "no installed next package was found" };
   }
 
-  const referenceRoot = join(installed.realPath, API_REFERENCE);
-  const files: string[] = [];
-  walkMarkdown(referenceRoot, files);
-
-  if (files.length === 0) {
+  const located = locateReference(join(installed.realPath, DOCS_ROOT));
+  if (located.kind === "ambiguous") {
     return {
       status: "unavailable",
       reason:
-        `bundled documentation not found at ${API_REFERENCE}; ` +
-        `Next.js ${installed.version} predates it or the layout moved`,
+        `bundled documentation of Next.js ${installed.version} holds more than one ` +
+        `API reference candidate under ${DOCS_ROOT}: ${located.candidates.join(", ")}`,
+    };
+  }
+
+  const referenceRoot = located.kind === "found" ? located.path : undefined;
+  const files: string[] = [];
+  if (referenceRoot !== undefined) walkMarkdown(referenceRoot, files);
+
+  if (referenceRoot === undefined || files.length === 0) {
+    return {
+      status: "unavailable",
+      reason:
+        `bundled documentation not found at ${DOCS_ROOT}/${API_REFERENCE_SEGMENTS.join("/")}, ` +
+        `ordering prefixes ignored; Next.js ${installed.version} predates it or the layout moved`,
     };
   }
 

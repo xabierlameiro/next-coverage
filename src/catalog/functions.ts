@@ -991,6 +991,15 @@ const MEASURED_AND_DROPPED: Readonly<Record<string, string>> = {
     "inside a render the hand-rolled equivalent is a branch over a value the file does not define, returning ordinary elements; nothing in that shape separates a denial from any other condition, and a route handler answering 403 has no render to interrupt",
   "functions/unauthorized":
     "inside a render the hand-rolled equivalent is a branch over a value the file does not define, returning ordinary elements; nothing in that shape separates a denial from any other condition, and a route handler answering 401 has no render to interrupt",
+  // The page names CSS-in-JS registries as the reason the hook exists. The libraries the styling
+  // guide lists reach it in two ways: a registry the project writes, which imports the hook, or an
+  // integration the library ships, which the project imports under the library's own name.
+  "functions/use-server-inserted-html":
+    "a styling library reaches it through a registry the project writes or one the library ships, and importing the library's own integration names no framework module, so a project already served cannot be told apart from one that is not",
+  // The module is the transformation step of image optimisation, run outside the server. Where
+  // images are optimised is a choice about deployment, and the source states none of it.
+  "functions/image-optimizer-transform":
+    "it moves image optimisation out of the server process, which is a choice about where a deployment does that work, and nothing in the source states where it should happen",
 };
 
 /**
@@ -1063,6 +1072,8 @@ export function reopenedFrom(id: string): ReopenedFrom {
 const MEASURED_LATER: Readonly<Record<string, string>> = {
   "functions/navigation": "16.4.6",
   "functions/prefetch": "16.4.6",
+  "functions/use-server-inserted-html": "16.5.1",
+  "functions/image-optimizer-transform": "16.5.1",
 };
 
 export function reasonFor(id: string): NoSuggestion {

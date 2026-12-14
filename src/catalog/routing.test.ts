@@ -1097,3 +1097,60 @@ describe("the route conventions, reopened", () => {
     }
   });
 });
+
+describe("the Go conventions", () => {
+  const go = (id: string) => {
+    const found = ROUTING_PREDICATES.find((predicate) => predicate.id === id);
+    if (!found) throw new Error(`no predicate for ${id}`);
+    return found;
+  };
+  const ROUTE_GO = "file-conventions/route-go";
+  const PROXY_GO = "file-conventions/proxy-go";
+  const HANDLER = "package route\n\nfunc GET(w http.ResponseWriter, r *http.Request) {}\n";
+
+  it("should be gated on the flag both pages require", () => {
+    expect(go(ROUTE_GO).requiredFlag).toBe("experimental.goRoutes");
+    expect(go(PROXY_GO).requiredFlag).toBe("experimental.goRoutes");
+  });
+
+  it("should find route.go in a nested segment and not in a private folder", () => {
+    const context = project({
+      "app/api/hello/route.go": HANDLER,
+      "app/_internal/route.go": HANDLER,
+      "app/page.tsx": PAGE,
+    });
+    expect(go(ROUTE_GO).detectUsed(context, surface(ROUTE_GO)).evidence).toEqual([
+      join(context.project.root, "app", "api", "hello", "route.go"),
+    ]);
+  });
+
+  it("should not take a route handler in TypeScript for a Go one", () => {
+    const context = project({ "app/api/hello/route.ts": "export function GET() {}\n" });
+    expect(go(ROUTE_GO).detectUsed(context, surface(ROUTE_GO)).matched).toBe(false);
+  });
+
+  it("should find proxy.go at the root or in src", () => {
+    for (const path of ["proxy.go", "src/proxy.go"]) {
+      const context = project({ [path]: "package proxy\n" });
+      expect(go(PROXY_GO).detectUsed(context, surface(PROXY_GO)).evidence, path).toEqual([
+        join(context.project.root, ...path.split("/")),
+      ]);
+    }
+    const typescript = project({ "proxy.ts": "export function proxy() {}\n" });
+    expect(go(PROXY_GO).detectUsed(typescript, surface(PROXY_GO)).matched).toBe(false);
+  });
+
+  it("should abstain, read against 16.5.1", () => {
+    for (const id of [ROUTE_GO, PROXY_GO]) {
+      const predicate = go(id);
+      expect(predicate.wouldApply, id).toBeUndefined();
+      expect(predicate.noSuggestion, id).toMatchObject({
+        kind: "abstained",
+        measuredAgainst: "16.5.1",
+      });
+      expect(reasonFor(predicate.noSuggestion ?? { kind: "unwritten", why: "" }), id).toContain(
+        "(read against Next.js 16.5.1)",
+      );
+    }
+  });
+});

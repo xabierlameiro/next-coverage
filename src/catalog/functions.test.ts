@@ -129,6 +129,34 @@ describe("import-anchored detection", () => {
     }
   });
 
+  it("should count useServerInsertedHTML only when it comes from next/navigation", () => {
+    const id = "functions/use-server-inserted-html";
+    const page = surface(id, "useServerInsertedHTML");
+    const registry =
+      "'use client'\nimport { useServerInsertedHTML } from 'next/navigation'\n" +
+      "export function Registry() { useServerInsertedHTML(() => null); return null }\n";
+    const framework = project({ "app/registry.tsx": registry });
+    expect(predicateFor(id).detectUsed(framework, page).evidence).toEqual([
+      join(framework.project.root, "app", "registry.tsx"),
+    ]);
+    const own = project({ "app/a.ts": "import { useServerInsertedHTML } from './inserted'\n" });
+    expect(predicateFor(id).detectUsed(own, page).matched).toBe(false);
+  });
+
+  it("should count any import of the image optimizer transform module", () => {
+    const id = "functions/image-optimizer-transform";
+    const page = surface(id, "next/experimental/image-optimizer-transform");
+    const context = project({
+      "lib/optimize.ts":
+        "import { imageOptimizerTransform } from 'next/experimental/image-optimizer-transform'\n",
+    });
+    expect(predicateFor(id).detectUsed(context, page).evidence).toEqual([
+      join(context.project.root, "lib", "optimize.ts"),
+    ]);
+    const unrelated = project({ "lib/optimize.ts": "import sharp from 'sharp'\n" });
+    expect(predicateFor(id).detectUsed(unrelated, page).matched).toBe(false);
+  });
+
   it("should reject a type-only import as a use", () => {
     const context = project({ "app/a.ts": "import type { redirect } from 'next/navigation'\n" });
     const verdict = predicateFor("functions/redirect").detectUsed(
@@ -864,6 +892,15 @@ describe("a measured candidate is not a backlog", () => {
       const reason = predicateFor(id).noSuggestion;
       expect(reason?.kind, id).toBe("abstained");
       expect(reason?.kind === "abstained" && reason.measuredAgainst, id).toBe("16.4.6");
+    }
+    for (const id of [
+      "functions/use-server-inserted-html",
+      "functions/image-optimizer-transform",
+    ]) {
+      const reason = predicateFor(id).noSuggestion;
+      expect(reason?.kind, id).toBe("abstained");
+      expect(reason?.kind === "abstained" && reason.measuredAgainst, id).toBe("16.5.1");
+      expect(predicateFor(id).wouldApply, id).toBeUndefined();
     }
     expect(reasonFor("functions/use-offline")).toMatchObject({ measuredAgainst: "16.3.0" });
   });

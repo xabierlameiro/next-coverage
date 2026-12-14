@@ -398,6 +398,33 @@ function matchRootFile(context: PredicateContext, names: readonly string[]): Ver
   return found.length === 0 ? NO_MATCH : match(found);
 }
 
+/**
+ * The flag both Go conventions need, as their pages state. Without it Next.js reads neither file,
+ * so an entry gated on it reports not evaluated rather than unused.
+ */
+const GO_ROUTES = "experimental.goRoutes";
+
+/**
+ * Choosing Go for a handler or a proxy is a choice of language. The pages document how, and nothing
+ * in a TypeScript handler or proxy says it would be better written in Go.
+ */
+const GO_ABSTENTION = {
+  kind: "abstained",
+  why: "writing a handler or the proxy in Go is a choice of language, and nothing in a TypeScript file states that it should be one",
+  measuredAgainst: "16.5.1",
+} as const;
+
+/**
+ * `route.go` in each segment the route tree recognises. The tree already decided which directories
+ * are segments, so a private folder or a link it did not follow is not walked again here.
+ */
+function goRouteFiles(context: PredicateContext): Verdict {
+  const found = context.tree.nodes
+    .map((node) => join(node.directory, "route.go"))
+    .filter((path) => existsSync(path));
+  return found.length === 0 ? NO_MATCH : match(found);
+}
+
 function usesConvention(name: ConventionName) {
   return (context: PredicateContext): Verdict => {
     const files = filesFor(context, name);
@@ -1163,6 +1190,22 @@ export const ROUTING_PREDICATES: readonly PredicateSet[] = [
             "proxy is the name this version reads, so the file keeps running once middleware stops being recognised",
           );
     },
+  },
+
+  {
+    id: "file-conventions/route-go",
+    cost: "FS",
+    requiredFlag: GO_ROUTES,
+    detectUsed: goRouteFiles,
+    noSuggestion: GO_ABSTENTION,
+  },
+  {
+    // Next to `app` or inside `src`, as the page places it, which is where `matchRootFile` looks.
+    id: "file-conventions/proxy-go",
+    cost: "FS",
+    requiredFlag: GO_ROUTES,
+    detectUsed: (context) => matchRootFile(context, ["proxy.go"]),
+    noSuggestion: GO_ABSTENTION,
   },
 
   {

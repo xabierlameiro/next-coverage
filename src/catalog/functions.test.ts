@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fileIn, fixtureContext } from "../../test-support/corpus.js";
+import { fixtureAvailable, okAnalysis, pinnedFixture } from "../../test-support/fixtures.js";
 import type { BuildFiles } from "../../test-support/manifests.js";
 import { writeBuild } from "../../test-support/manifests.js";
 import { readNextConfig } from "../collect/config.js";
@@ -607,7 +608,7 @@ describe("authored shape map", () => {
   // entry: only the conditions listed below read the graph.
   /**
    * The tier is a statement about what a condition reads, so it is named per id rather than
-   * asserted of the domain. Twelve read the graph: eight whose evidence it selects, and four that
+   * asserted of the domain. Thirteen read the graph: nine whose evidence it selects, and four that
    * use it only to remove server-side candidates one read selected. `graph-reading.test.ts`
    * measures both against the fixtures; this pins the list so a change to it is deliberate.
    */
@@ -628,6 +629,7 @@ describe("authored shape map", () => {
       "functions/use-router",
       "functions/use-search-params",
       "functions/use-selected-layout-segment",
+      "functions/use-server-inserted-html",
     ]);
     // And the entry's own tier stays what its detection reads. Asserting the graph on `cost` is
     // what this test used to do, which said every default run over these five walks the graph.
@@ -893,15 +895,9 @@ describe("a measured candidate is not a backlog", () => {
       expect(reason?.kind, id).toBe("abstained");
       expect(reason?.kind === "abstained" && reason.measuredAgainst, id).toBe("16.4.6");
     }
-    for (const id of [
-      "functions/use-server-inserted-html",
-      "functions/image-optimizer-transform",
-    ]) {
-      const reason = predicateFor(id).noSuggestion;
-      expect(reason?.kind, id).toBe("abstained");
-      expect(reason?.kind === "abstained" && reason.measuredAgainst, id).toBe("16.5.1");
-      expect(predicateFor(id).wouldApply, id).toBeUndefined();
-    }
+    const transform = predicateFor("functions/image-optimizer-transform").noSuggestion;
+    expect(transform?.kind).toBe("abstained");
+    expect(transform?.kind === "abstained" && transform.measuredAgainst).toBe("16.5.1");
     expect(reasonFor("functions/use-offline")).toMatchObject({ measuredAgainst: "16.3.0" });
   });
 
@@ -1451,5 +1447,82 @@ describe("a route parameter threaded down, read off the binding", () => {
         "'use client';\nexport function Ficha({ params }) { return params.id; }",
     });
     expect(condition(context)?.matched).toBe(true);
+  });
+});
+
+describe("client components styled with no style registry", () => {
+  const ID = "functions/use-server-inserted-html";
+  const page = surface(ID, "useServerInsertedHTML");
+  const condition = () => {
+    const strict = predicateFor(ID).wouldApplyStrict;
+    if (strict === undefined) throw new Error(`${ID} carries no strict condition`);
+    return strict;
+  };
+  const BUTTON =
+    "'use client'\nimport styled from 'styled-components'\nexport const Button = styled.button``\n";
+  const PAGE =
+    "import { Button } from './Button'\nexport default function P() { return <Button /> }\n";
+  const REGISTRY =
+    "'use client'\nimport { useServerInsertedHTML } from 'next/navigation'\n" +
+    "import { ServerStyleSheet } from 'styled-components'\n" +
+    "export function Registry() { useServerInsertedHTML(() => null); return null }\n";
+
+  it("should be withheld from the default preset and read the graph", () => {
+    expect(predicateFor(ID).wouldApply).toBeUndefined();
+    expect(predicateFor(ID).conditionCost).toBe("GRAFO");
+    expect(predicateFor(ID).noSuggestion).toBeUndefined();
+  });
+
+  it("should cite a client component styled with no registry", () => {
+    const context = project({ "app/Button.tsx": BUTTON, "app/page.tsx": PAGE });
+    const verdict = condition()(context, page);
+    expect(verdict.matched).toBe(true);
+    expect(verdict.evidence).toEqual([join(context.project.root, "app", "Button.tsx")]);
+  });
+
+  it("should say nothing once any file imports the hook", () => {
+    const context = project({
+      "app/Button.tsx": BUTTON,
+      "app/page.tsx": PAGE,
+      "app/registry.tsx": REGISTRY,
+    });
+    expect(condition()(context, page).matched).toBe(false);
+    expect(predicateFor(ID).detectUsed(context, page).matched).toBe(true);
+  });
+
+  it("should not cite a server component, which emits its rules inline", () => {
+    const context = project({
+      "app/page.tsx":
+        "import styled from 'styled-components'\nconst Title = styled.h1``\nexport default function P() { return <Title /> }\n",
+    });
+    expect(condition()(context, page).matched).toBe(false);
+  });
+
+  it("should not cite a client file importing only a type", () => {
+    const context = project({
+      "app/Theme.tsx":
+        "'use client'\nimport type { DefaultTheme } from 'styled-components'\nexport const t = {} as DefaultTheme\n",
+      "app/page.tsx": "import { t } from './Theme'\nexport default function P() { return null }\n",
+    });
+    expect(condition()(context, page).matched).toBe(false);
+  });
+
+  // A real project with a registry for the styled-components its studio renders: the entry is used,
+  // and the condition must not also report it as partial adoption.
+  const withARegistry = pinnedFixture("akhilaariyachandra");
+  it.skipIf(!fixtureAvailable(withARegistry))("should stay silent on a real registry", () => {
+    const entry = okAnalysis(withARegistry, "strict").result.entries.find((e) => e.id === ID);
+    expect(entry?.bucket).toBe("used");
+    expect(entry?.alsoWouldApply).toBeUndefined();
+  });
+
+  it("should not take the native runtime for the web one", () => {
+    const context = project({
+      "app/Native.tsx":
+        "'use client'\nimport styled from 'styled-components/native'\nexport const V = styled.View``\n",
+      "app/page.tsx":
+        "import { V } from './Native'\nexport default function P() { return <V /> }\n",
+    });
+    expect(condition()(context, page).matched).toBe(false);
   });
 });

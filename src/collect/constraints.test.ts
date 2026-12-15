@@ -14,6 +14,7 @@ import {
   buildDefaultRestatements,
   buildFailingCombination,
   buildMissingModules,
+  buildRedirectLoops,
   buildRouteInterceptions,
   buildSegmentConfigRemoved,
   buildUnprefixedAssets,
@@ -2062,5 +2063,117 @@ describe("segments still exporting what the configuration removed", () => {
     const { checked, unread } = buildSegmentConfigRemoved(undefined, tree, sources);
     expect(checked).toBe(0);
     expect(unread).toHaveLength(0);
+  });
+});
+
+describe("a redirect to its own source", () => {
+  function configWith(rules: string, extra = "") {
+    const root = mkdtempSync(join(tmpdir(), "next-coverage-loop-"));
+    writeFileSync(
+      join(root, "next.config.ts"),
+      [
+        "export default {",
+        extra,
+        "  async redirects() {",
+        `    return [${rules}];`,
+        "  },",
+        "};",
+      ].join("\n"),
+    );
+    return readNextConfig(root);
+  }
+  const rule = (source: string, destination: string, more = "") =>
+    `{ source: '${source}', destination: '${destination}', permanent: false${more} }`;
+
+  it("should report a source differing from its destination only in case", () => {
+    // The 16.5 page's own example: the rule matches its destination, so /cuenta redirects to
+    // itself. Measured on 16.5.1 with next start.
+    const { findings, checked, unread } = buildRedirectLoops(
+      configWith(rule("/Cuenta", "/cuenta")),
+    );
+    expect(checked).toBe(1);
+    expect(unread).toEqual([]);
+    expect(findings).toEqual([
+      {
+        kind: "redirect-loop",
+        entry: "config/next-config-js/redirects",
+        option: "redirects",
+        rules: [{ source: "/Cuenta", destination: "/cuenta" }],
+        source: expect.stringContaining("next.config.ts"),
+      },
+    ]);
+  });
+
+  it("should report an exact match whatever the case flag says", () => {
+    const config = configWith(
+      rule("/cuenta", "/cuenta"),
+      "  experimental: { caseSensitiveRoutes: true },",
+    );
+    expect(buildRedirectLoops(config).findings).toHaveLength(1);
+  });
+
+  it("should compare the destination without the query its source does not match on", () => {
+    const { findings } = buildRedirectLoops(configWith(rule("/Cuenta", "/cuenta?ref=1")));
+    expect(findings[0]?.rules).toEqual([{ source: "/Cuenta", destination: "/cuenta?ref=1" }]);
+  });
+
+  it("should say nothing about a case-only pair where routes are case-sensitive", () => {
+    const { findings, unread } = buildRedirectLoops(
+      configWith(rule("/Cuenta", "/cuenta"), "  experimental: { caseSensitiveRoutes: true },"),
+    );
+    expect(findings).toEqual([]);
+    expect(unread).toEqual([]);
+  });
+
+  it("should name a case-only pair it left uncompared where the flag cannot be read", () => {
+    const { findings, unread } = buildRedirectLoops(
+      configWith(
+        rule("/Cuenta", "/cuenta"),
+        "  experimental: { caseSensitiveRoutes: process.env.STRICT === '1' },",
+      ),
+    );
+    expect(findings).toEqual([]);
+    expect(unread).toHaveLength(1);
+    expect(unread[0]?.reason).toContain("/Cuenta to /cuenta");
+    expect(unread[0]?.reason).toContain("experimental.caseSensitiveRoutes");
+  });
+
+  it("should name a conditional rule rather than report it", () => {
+    // It loops only for a request meeting the condition, which the file cannot say.
+    const { findings, unread } = buildRedirectLoops(
+      configWith(rule("/Cuenta", "/cuenta", ", has: [{ type: 'query', key: 'x' }]")),
+    );
+    expect(findings).toEqual([]);
+    expect(unread).toHaveLength(1);
+    expect(unread[0]?.reason).toContain("has or missing");
+  });
+
+  it("should leave an ordinary redirect and an absolute destination alone", () => {
+    const { findings, checked, unread } = buildRedirectLoops(
+      configWith(
+        [rule("/vieja", "/nueva"), rule("/cuenta", "https://example.test/cuenta")].join(", "),
+      ),
+    );
+    expect(checked).toBe(1);
+    expect(findings).toEqual([]);
+    expect(unread).toEqual([]);
+  });
+
+  it("should not compare a pattern with parameters", () => {
+    const { findings } = buildRedirectLoops(configWith(rule("/blog/:slug", "/blog/:slug")));
+    expect(findings).toEqual([]);
+  });
+
+  it("should count a rule it could not read where the rest loop nowhere", () => {
+    const { findings, unread } = buildRedirectLoops(
+      configWith(`${rule("/vieja", "/nueva")}, legacy()`),
+    );
+    expect(findings).toEqual([]);
+    expect(unread).toEqual([
+      {
+        subject: "redirects",
+        reason: "'redirects' holds 1 entry that is not a literal and was not checked",
+      },
+    ]);
   });
 });

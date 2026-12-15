@@ -1428,7 +1428,64 @@ export function readRuleSources(
   source: NextConfigSource | undefined,
   option: string,
 ): Resolved<ConfigList> {
-  if (!source) return resolved({ values: [], skipped: 0, branched: false });
+  const rules = readRules(source, option, (rule) => stringProperty(rule, "source"));
+  if (rules.status === "unresolved") return rules;
+  return resolved({ values: rules.value.rules, skipped: rules.value.skipped, branched: false });
+}
+
+/** A redirect as its rule writes it, where both of its paths are literals. */
+export type RedirectRule = {
+  readonly source: string;
+  readonly destination: string;
+  /** Carries `has` or `missing`, so it applies only to requests meeting a condition. */
+  readonly conditional: boolean;
+};
+
+/**
+ * The rules `redirects` declares, each with its destination and whether it is conditional. Read
+ * through the same walk as the sources, so a rule this skips is skipped and counted the same way
+ * for every constraint resting on the option.
+ */
+export function readRedirectRules(
+  source: NextConfigSource | undefined,
+): Resolved<{ readonly rules: readonly RedirectRule[]; readonly skipped: number }> {
+  return readRules(source, "redirects", (rule) => {
+    const from = stringProperty(rule, "source");
+    const to = stringProperty(rule, "destination");
+    if (from === undefined || to === undefined) return undefined;
+    const has = propertyNamed(rule, "has");
+    const missing = propertyNamed(rule, "missing");
+    // A spread could be carrying either condition, and a rule that might be conditional cannot be
+    // read as one that is not.
+    if (has === "maybeSpread" || missing === "maybeSpread") return undefined;
+    return {
+      source: from,
+      destination: to,
+      conditional: has !== undefined || missing !== undefined,
+    };
+  });
+}
+
+/** A property of a rule written as a string literal, or nothing where it is not one. */
+function stringProperty(rule: ts.ObjectLiteralExpression, name: string): string | undefined {
+  const found = propertyNamed(rule, name);
+  if (found === undefined || found === "opaque" || found === "maybeSpread") return undefined;
+  const literal = literalOf(found);
+  return literal.status === "resolved" && typeof literal.value === "string"
+    ? literal.value
+    : undefined;
+}
+
+/**
+ * The rules a routing option declares, each read by `read`, which answers nothing for a rule it
+ * cannot read. Such a rule is counted, never dropped.
+ */
+function readRules<T>(
+  source: NextConfigSource | undefined,
+  option: string,
+  read: (rule: ts.ObjectLiteralExpression) => T | undefined,
+): Resolved<{ readonly rules: readonly T[]; readonly skipped: number }> {
+  if (!source) return resolved({ rules: [], skipped: 0 });
   // The configuration as a whole did not resolve, so this says nothing about how the option was
   // written. Naming the option anyway is what keeps the answer attributable: a caller asking about
   // two options gets the same underlying reason twice, and without the name the two are one
@@ -1446,7 +1503,7 @@ export function readRuleSources(
   // the same question of a spread that every other reading of the configuration asks.
   if (body === undefined) {
     const found = propertyNamed(source.object.value, option, source.importedObjects);
-    if (found === undefined) return resolved({ values: [], skipped: 0, branched: false });
+    if (found === undefined) return resolved({ rules: [], skipped: 0 });
     return found === "maybeSpread"
       ? unresolved(`'${option}' may come from a spread`)
       : unresolved(`'${option}' is not written as a function this can read`);
@@ -1459,26 +1516,17 @@ export function readRuleSources(
     return unresolved(`'${option}' returns a value this cannot read as a list of rules`);
   }
 
-  const values: string[] = [];
+  const rules: T[] = [];
   let skipped = opaqueReturns;
   for (const array of arrays) {
     for (const element of spreadElements(array, scopes)) {
       const rule = unwrapTypeSyntax(element);
-      if (!ts.isObjectLiteralExpression(rule)) {
-        skipped += 1;
-        continue;
-      }
-      const pattern = propertyNamed(rule, "source");
-      if (pattern === undefined || pattern === "opaque" || pattern === "maybeSpread") {
-        skipped += 1;
-        continue;
-      }
-      const literal = literalOf(pattern);
-      if (literal.status === "unresolved" || typeof literal.value !== "string") skipped += 1;
-      else values.push(literal.value);
+      const value = ts.isObjectLiteralExpression(rule) ? read(rule) : undefined;
+      if (value === undefined) skipped += 1;
+      else rules.push(value);
     }
   }
-  return resolved({ values, skipped, branched: false });
+  return resolved({ rules, skipped });
 }
 
 /** Reads `pageExtensions`, falling back to the documented default when absent. */

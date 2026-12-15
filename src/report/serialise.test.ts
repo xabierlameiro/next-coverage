@@ -204,6 +204,13 @@ describe("every constraint kind survives the contract", () => {
       unread: 1,
     },
     {
+      kind: "redirect-loop",
+      entry: "config/next-config-js/redirects",
+      option: "redirects",
+      rules: [{ source: "/Cuenta", destination: "/cuenta" }],
+      source: "next.config.ts",
+    },
+    {
       kind: "unprefixed-asset",
       entry: "config/next-config-js/basePath",
       option: "basePath",
@@ -275,7 +282,7 @@ describe("every constraint kind survives the contract", () => {
     return report.entries[0]?.constraints?.items ?? [];
   }
 
-  it("should publish all eight kinds", () => {
+  it("should publish every kind", () => {
     expect(serialisedFindings().map((finding) => finding.kind)).toEqual(
       FINDINGS.map((finding) => finding.kind),
     );

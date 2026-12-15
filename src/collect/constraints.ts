@@ -2,7 +2,13 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { type Resolved, resolved } from "../types.js";
 import type { NextConfigSource } from "./config.js";
-import { readFlag, readFlagList, readFlagPresence, readRuleSources } from "./config.js";
+import {
+  readFlag,
+  readFlagList,
+  readFlagPresence,
+  readRedirectRules,
+  readRuleSources,
+} from "./config.js";
 import { proxyFiles } from "./conventions.js";
 import type { FrameworkDefaults } from "./defaults.js";
 import type { ModuleGraph } from "./graph.js";
@@ -90,6 +96,20 @@ export type InterceptedRouteFinding = {
   readonly source: string;
   /** Rules whose pattern could not be read, counted rather than hidden. */
   readonly unread: number;
+};
+
+/**
+ * A redirect whose destination is a path its own source matches, so every request it takes is sent
+ * back to a path it takes again. The build accepts it; a browser gives up after too many redirects.
+ */
+export type RedirectLoopFinding = {
+  readonly kind: "redirect-loop";
+  readonly entry: string;
+  readonly option: string;
+  /** Each rule as written, with its destination including any query. */
+  readonly rules: readonly { readonly source: string; readonly destination: string }[];
+  /** The file the rules were read from. */
+  readonly source: string;
 };
 
 /**
@@ -215,6 +235,7 @@ export type ConstraintFinding =
   | SlotModeFinding
   | RestatesDefaultFinding
   | InterceptedRouteFinding
+  | RedirectLoopFinding
   | UnprefixedAssetFinding
   | MissingModuleFinding
   | BundlerScopeFinding
@@ -1215,4 +1236,87 @@ export function buildRouteInterceptions(
   }
 
   return { findings, checked, unread };
+}
+
+/** The entry the redirect-loop constraint belongs to. */
+export const REDIRECTS_ENTRY = "config/next-config-js/redirects";
+
+/** A destination's path, without the query or fragment a rule's `source` does not match on. */
+function pathOf(destination: string): string {
+  const end = destination.search(/[?#]/);
+  return end === -1 ? destination : destination.slice(0, end);
+}
+
+/**
+ * Redirects whose destination is a path their own source matches.
+ *
+ * The 16.5 page gives the case-only form, a redirect from `/About` to `/about`; on 16.5.1 the exact
+ * form loops the same way and the build accepts both. Narrowed like the interception check: plain
+ * paths on both sides, and a rule carrying `has` or `missing` is named rather than compared,
+ * because whether it loops depends on the request meeting its condition.
+ */
+export function buildRedirectLoops(config: NextConfigSource | undefined): {
+  readonly findings: readonly RedirectLoopFinding[];
+  readonly checked: number;
+  readonly unread: readonly UnreadReading[];
+} {
+  if (config === undefined) return { findings: [], checked: 0, unread: [] };
+  const declared = readRedirectRules(config);
+  if (declared.status !== "resolved") {
+    return {
+      findings: [],
+      checked: 0,
+      unread: [{ subject: "redirects", reason: declared.reason }],
+    };
+  }
+
+  const folding = caseFolding(config);
+  const loops: { source: string; destination: string }[] = [];
+  const conditional: string[] = [];
+  const uncompared: string[] = [];
+  for (const rule of declared.value.rules) {
+    const target = pathOf(rule.destination);
+    if (!isPlainPath(rule.source) || !isPlainPath(target)) continue;
+    const exact = rule.source === target;
+    if (!exact && rule.source.toLowerCase() !== target.toLowerCase()) continue;
+    const pair = `${rule.source} to ${rule.destination}`;
+    if (rule.conditional) conditional.push(pair);
+    else if (exact) loops.push({ source: rule.source, destination: rule.destination });
+    else if (folding.status !== "resolved") uncompared.push(pair);
+    else if (folding.value) loops.push({ source: rule.source, destination: rule.destination });
+  }
+
+  const unread: UnreadReading[] = [];
+  if (conditional.length > 0) {
+    unread.push({
+      subject: "redirects",
+      reason: `'redirects' was not compared for ${conditional.join(", ")}, which applies only to requests meeting its has or missing condition`,
+    });
+  }
+  if (uncompared.length > 0 && folding.status !== "resolved") {
+    unread.push({
+      subject: "redirects",
+      reason: `'redirects' was not compared for ${uncompared.join(", ")}, which differs only in case, because '${CASE_SENSITIVE_ROUTES}' could not be read (${folding.reason})`,
+    });
+  }
+  if (loops.length === 0) {
+    return {
+      findings: [],
+      checked: 1,
+      unread: [...unread, ...partlyRead("redirects", declared.value.skipped)],
+    };
+  }
+  return {
+    findings: [
+      {
+        kind: "redirect-loop",
+        entry: REDIRECTS_ENTRY,
+        option: "redirects",
+        rules: loops,
+        source: config.path,
+      },
+    ],
+    checked: 1,
+    unread,
+  };
 }

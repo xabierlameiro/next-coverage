@@ -1,0 +1,113 @@
+# api-catalog Specification
+
+## Purpose
+
+Joins each page of the derived API surface with a predicate set that detects its use and either
+argues for it or records why it does not, so no adoptable page is left out of the report unexamined.
+
+## Requirements
+
+### Requirement: useServerInsertedHTML is detected by its import
+
+The system SHALL report `functions/use-server-inserted-html` as used where a file imports
+`useServerInsertedHTML` from `next/navigation`, and SHALL NOT count a same-named symbol from another
+module.
+
+#### Scenario: Registry calling the hook
+
+- **GIVEN** a client file importing `useServerInsertedHTML` from `next/navigation`
+- **WHEN** the project is analysed
+- **THEN** the entry is used, with that file as evidence
+
+#### Scenario: Same name from another module
+
+- **GIVEN** a file importing `useServerInsertedHTML` from a module other than `next/navigation`
+- **WHEN** the project is analysed
+- **THEN** the entry is not used
+
+### Requirement: The image optimizer transform is detected by its module
+
+The system SHALL report `functions/image-optimizer-transform` as used where a file imports
+`next/experimental/image-optimizer-transform`, whatever it imports from it.
+
+#### Scenario: Named import of the transform
+
+- **GIVEN** a file importing `imageOptimizerTransform` from `next/experimental/image-optimizer-transform`
+- **WHEN** the project is analysed
+- **THEN** the entry is used, with that file as evidence
+
+### Requirement: Go conventions are detected by their files behind their flag
+
+The system SHALL report `file-conventions/route-go` as used where a segment of the app directory
+holds `route.go`, and `file-conventions/proxy-go` where `proxy.go` sits at the project root or in
+`src`, only when `experimental.goRoutes` is enabled. Without the flag both are not evaluated and
+name the flag.
+
+#### Scenario: Go route handler with the flag
+
+- **GIVEN** `experimental.goRoutes: true` and `app/api/hello/route.go`
+- **WHEN** the project is analysed
+- **THEN** `file-conventions/route-go` is used, with that file as evidence
+
+#### Scenario: Go proxy in src with the flag
+
+- **GIVEN** `experimental.goRoutes: true` and `src/proxy.go`
+- **WHEN** the project is analysed
+- **THEN** `file-conventions/proxy-go` is used, with that file as evidence
+
+#### Scenario: Go files without the flag
+
+- **GIVEN** `app/api/hello/route.go` and no `experimental.goRoutes`
+- **WHEN** the project is analysed
+- **THEN** `file-conventions/route-go` is not evaluated and names `experimental.goRoutes`
+
+### Requirement: The Go conventions and the transform abstain with a dated reason
+
+The system SHALL NOT suggest `functions/image-optimizer-transform`, `file-conventions/route-go` or
+`file-conventions/proxy-go`, and each SHALL carry an abstention whose reason names Next.js 16.5.1 as
+the release it was read against.
+
+#### Scenario: Reason on an unused entry
+
+- **GIVEN** a project that uses none of the three
+- **WHEN** the project is analysed
+- **THEN** none is in the would-apply bucket, and each states its reason read against Next.js 16.5.1
+
+### Requirement: Client styled-components without a registry suggest useServerInsertedHTML
+
+Under the strict preset, the system SHALL suggest `functions/use-server-inserted-html` when
+production files in the client closure import a value from `styled-components` and no file imports
+`useServerInsertedHTML` from `next/navigation`. The evidence SHALL be those client files.
+
+#### Scenario: Client component styled with no registry
+
+- **GIVEN** a `'use client'` file importing `styled` from `styled-components`, and no file importing
+  `useServerInsertedHTML`
+- **WHEN** the project is analysed with `--strict`
+- **THEN** the entry is in the would-apply bucket, citing that file
+
+#### Scenario: A registry is present
+
+- **GIVEN** the same client file, and a registry file importing `useServerInsertedHTML` from
+  `next/navigation`
+- **WHEN** the project is analysed with `--strict`
+- **THEN** the entry is used, and the condition reports nothing beside it
+
+#### Scenario: Only server components use the library
+
+- **GIVEN** files importing `styled-components` that nothing in the client closure reaches
+- **WHEN** the project is analysed with `--strict`
+- **THEN** the entry is not in the would-apply bucket
+
+#### Scenario: Type-only import
+
+- **GIVEN** a client file whose only import from `styled-components` is `import type`
+- **WHEN** the project is analysed with `--strict`
+- **THEN** that file is not cited
+
+#### Scenario: Default preset
+
+- **GIVEN** a project the condition fires on under `--strict`
+- **WHEN** it is analysed with the default preset
+- **THEN** the entry is not in the would-apply bucket, and the suggestion counts among those the
+  preset withheld

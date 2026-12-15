@@ -44,7 +44,7 @@ Most cases here are isolated to their own route segment. Five are not: they read
 and depend on it staying the shape it is. These are asserted directly in `corpus.test.ts`, so a
 later case that took one away fails there instead of silently making a condition stop firing.
 
-- **No route group under `app/`**, and eighteen sibling segments, so `route-groups` can argue for
+- **No route group under `app/`**, and twenty-one sibling segments, so `route-groups` can argue for
   one. The figure was written as fifteen and had drifted to seventeen before `app/api/` was added;
   what the condition needs is that it stays above the threshold, not that it is any one number.
 - **No `public` directory**, so `public-folder` can argue for one.
@@ -69,6 +69,11 @@ falsifiable. Every other URL this project answers on is rendered by a page, so a
 counted endpoints and one that did not would report the same figure, and the assertion on it would
 pass against either. With the handler present the two readings differ by one, which is what the
 corpus test pins. Removing it does not break a condition; it breaks the test's ability to notice.
+
+`app/estilado/Boton.tsx` is a client component styled with `styled-components`, which is declared
+and never installed like the packages above. Nothing in the project imports `useServerInsertedHTML`,
+so `functions/use-server-inserted-html` names the component under `--strict`. A registry added
+anywhere would silence it, which is the case: one registry wraps the whole tree.
 
 ## What it cannot carry
 

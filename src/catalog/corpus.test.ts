@@ -77,6 +77,12 @@ const CASES: readonly {
     evidence: fileIn("unflagged-app", "app", "remoto", "page.tsx"),
   },
   {
+    id: "functions/use-server-inserted-html",
+    fixture: "incomplete-app",
+    evidence: fileIn("incomplete-app", "app", "estilado", "Boton.tsx"),
+    strict: true,
+  },
+  {
     id: "functions/cacheLife",
     fixture: "incomplete-app",
     evidence: fileIn("incomplete-app", "app", "cacheado", "page.tsx"),
@@ -166,7 +172,7 @@ const CASES: readonly {
     id: "file-conventions/metadata/sitemap",
     fixture: "incomplete-app",
     evidence: fileIn("incomplete-app", "app"),
-    saying: "the project serves 17 pages and declares no sitemap",
+    saying: "the project serves 18 pages and declares no sitemap",
   },
   {
     id: "file-conventions/metadata/manifest",

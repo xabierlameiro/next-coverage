@@ -41,5 +41,26 @@
     "commit": "d64a16e6b5c5bebbddb65b0496e577a02035baee",
     "next": "16.3.1",
     "role": "parallel and intercepting routes"
+  },
+  {
+    "name": "next-starter",
+    "source": "Skolaczk/next-starter",
+    "commit": "4950c87771ff5dc72b8d24ffd1e4658494d25eba",
+    "next": "16.4.6",
+    "role": "root params from an npm lockfile"
+  },
+  {
+    "name": "akhilaariyachandra",
+    "source": "akhila-ariyachandra/akhilaariyachandra.com",
+    "commit": "55b778d9d2bdc2cc10c4608077a95ff897564ad8",
+    "next": "16.5.0",
+    "role": "ensureStatic and a style registry"
+  },
+  {
+    "name": "jarv-is",
+    "source": "jakejarvis/jarv.is",
+    "commit": "b81da0a66647c9215449ad8b1b25e5f7a803d614",
+    "next": "16.5.1",
+    "role": "unprefixed documentation layout"
   }
 ]

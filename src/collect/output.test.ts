@@ -9,6 +9,7 @@ import {
   writeBuild,
   writeSnapshotBuild,
 } from "../../test-support/manifests.js";
+import { minorOf, SUPPORTED_MINORS } from "../../test-support/minors.js";
 import { DEFAULT_PAGE_EXTENSIONS } from "../types.js";
 import { readNextConfig } from "./config.js";
 import { joinRoutes, readBuildOutput, unavailableReason } from "./output.js";
@@ -71,6 +72,11 @@ function snapshotProject(version: SnapshotVersion, extra: Record<string, string>
 }
 
 describe("recorded manifests", () => {
+  it("should hold a build of each supported minor", () => {
+    const held = new Set(SNAPSHOT_VERSIONS.map(minorOf));
+    expect(SUPPORTED_MINORS.filter((minor) => !held.has(minor))).toEqual([]);
+  });
+
   for (const version of SNAPSHOT_VERSIONS) {
     it(`parses both snapshots of ${version}`, () => {
       const prerender = readSnapshot(version, "prerender-manifest.json") as { version: number };
@@ -353,6 +359,21 @@ describe("joining routes to the build", () => {
     expect(entry?.recorded).toEqual({ kind: "not-prerendered" });
   });
 
+  for (const version of ["16.4.6", "16.5.1"] as const) {
+    it(`joins every route of ${version}, handlers and the segment with no params included`, () => {
+      const { join: result } = joined(version);
+      const recorded = (filePathRoute: string) =>
+        result.routes.find((route) => route.filePathRoute === filePathRoute)?.recorded;
+      expect(result.unjoinedRoutes).toBe(0);
+      expect(recorded("/api/estado/route")).toEqual({ kind: "prerendered", mode: "STATIC" });
+      expect(recorded("/api/hora/route")).toEqual({ kind: "not-prerendered" });
+      expect(recorded("/fichas/[id]/page")).toEqual({
+        kind: "prerendered",
+        mode: "PARTIALLY_STATIC",
+      });
+    });
+  }
+
   it("records a route of the tree the build does not mention", () => {
     const { join: result } = joined("16.3.0", { "app/nueva/page.tsx": PAGE });
     expect(result.unjoinedRoutes).toBe(1);
@@ -392,7 +413,8 @@ describe("recorded route weights", () => {
       const read = readBuildOutput(root, scan(root));
       expect(read.kind).toBe("read");
       if (read.kind !== "read") return;
-      expect(read.output.weights.bytesByUrl.size).toBe(6);
+      const entries = readSnapshot(version, "route-bundle-stats.json") as readonly unknown[];
+      expect(read.output.weights.bytesByUrl.size).toBe(entries.length);
       expect(read.output.weights.unreadableEntries).toBe(0);
       for (const bytes of read.output.weights.bytesByUrl.values()) {
         expect(bytes).toBeGreaterThan(0);

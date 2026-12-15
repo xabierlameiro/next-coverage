@@ -3,15 +3,18 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * Trimmed copies of the manifests two real builds left behind, one per Next.js minor. They are
- * recorded rather than built: the shapes are what the tests are about, and producing them for
- * real is minutes of build per run for a file that states the same thing exactly.
+ * Copies of the manifests real builds left behind, one per Next.js minor. They are recorded rather
+ * than built: the shapes are what the tests are about, and producing them for real is minutes of
+ * build per run for a file that states the same thing exactly.
  *
- * Each snapshot keeps one entry of every distinct shape its source manifest held, plus a few
- * routes the build listed and did not prerender — the case a contrast has to decide from an
- * absence.
+ * The 16.2 and 16.3 snapshots are trimmed from real projects, keeping one entry of every distinct
+ * shape plus a few routes the build listed and did not prerender — the case a contrast has to
+ * decide from an absence. The 16.4 and 16.5 ones are whole, from a small app built with
+ * `cacheComponents`: a static page, pages prerendered from `generateStaticParams`, a segment with
+ * no params, a page reading cookies, and two handlers, one reading the time. Preview keys are
+ * zeroed in every snapshot.
  */
-export const SNAPSHOT_VERSIONS = ["16.2.6", "16.3.0"] as const;
+export const SNAPSHOT_VERSIONS = ["16.2.6", "16.3.0", "16.4.6", "16.5.1"] as const;
 
 export type SnapshotVersion = (typeof SNAPSHOT_VERSIONS)[number];
 

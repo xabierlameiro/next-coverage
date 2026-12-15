@@ -3,19 +3,28 @@ import { join } from "node:path";
 import { type Resolved, resolved } from "../types.js";
 import type { NextConfigSource } from "./config.js";
 import {
+  type RoutingRule,
   readFlag,
   readFlagList,
   readFlagPresence,
   readRedirectRules,
-  readRewriteRules,
-  readRuleSources,
+  readRoutingRules,
+  type UnreadPhase,
 } from "./config.js";
-import { proxyFiles } from "./conventions.js";
+import { proxyFiles, rootEntryFiles } from "./conventions.js";
 import type { FrameworkDefaults } from "./defaults.js";
 import type { ModuleGraph } from "./graph.js";
 import { reachableFrom } from "./graph.js";
 import { attributeLiteral } from "./jsx.js";
 import type { Bundler } from "./project.js";
+import {
+  covers,
+  isDynamic,
+  overlaps,
+  routeSegments,
+  type Segment,
+  sourceSegments,
+} from "./route-patterns.js";
 import type { RouteNode, RouteTree } from "./routes.js";
 import type { SourceIndex } from "./sources.js";
 import { callsResolvedTo, productionFiles, SOURCE_EXTENSIONS } from "./sources.js";
@@ -1152,29 +1161,6 @@ function partlyRead(option: string, skipped: number): readonly UnreadReading[] {
   ];
 }
 
-/**
- * The sources of an option's rules that are applied before the filesystem is checked, and how many
- * rules that could be among them were not read.
- *
- * Every redirect is. A rewrite is only in `beforeFiles`: `afterFiles`, which a returned list is,
- * runs once pages and route handlers have been checked, and `fallback` after dynamic routes too,
- * so on 16.2.6 and 16.5.1 a rule there for a served path never reaches it. An unread return whose
- * phase is not known could be `beforeFiles`, and is counted.
- */
-function sourcesBeforeFiles(
-  config: NextConfigSource,
-  option: string,
-): Resolved<{ readonly values: readonly string[]; readonly skipped: number }> {
-  if (option !== "rewrites") return readRuleSources(config, option);
-  const rules = readRewriteRules(config);
-  if (rules.status !== "resolved") return rules;
-  return resolved({
-    values: rules.value.rules.filter((rule) => rule.phase === "beforeFiles").map((r) => r.source),
-    skipped: rules.value.skipped.filter((phase) => phase === "beforeFiles" || phase === "unknown")
-      .length,
-  });
-}
-
 /** The flag the matcher reads to decide whether a rule's `source` is compared with case. */
 const CASE_SENSITIVE_ROUTES = "experimental.caseSensitiveRoutes";
 
@@ -1196,6 +1182,8 @@ function caseFolding(config: NextConfigSource): Resolved<boolean> {
 export function buildRouteInterceptions(
   config: NextConfigSource | undefined,
   tree: RouteTree,
+  /** Where to look for a proxy, which can send a request to a route no rule leaves reachable. */
+  entry?: { readonly root: string; readonly pageExtensions: Resolved<readonly string[]> },
 ): {
   readonly findings: readonly InterceptedRouteFinding[];
   readonly checked: number;
@@ -1205,12 +1193,17 @@ export function buildRouteInterceptions(
 
   const served = servedPaths(tree);
   const folding = caseFolding(config);
+  const reach = reachIntoRoutes(config, entry);
+  const dynamicServed = [...served].some(([path]) => {
+    const segments = routeSegments(path);
+    return segments !== undefined && isDynamic(segments);
+  });
   const findings: InterceptedRouteFinding[] = [];
   const unread: UnreadReading[] = [];
   let checked = 0;
 
-  for (const { option, entry } of INTERCEPTING_OPTIONS) {
-    const declared = sourcesBeforeFiles(config, option);
+  for (const { option, entry: page } of INTERCEPTING_OPTIONS) {
+    const declared = readRoutingRules(config, option);
     // An option written in a shape the reader cannot enter was not checked. Counting it would
     // report a check that never happened, which is the rule the other constraints follow. The
     // reason it gave travels with it, so the check that did not run says so instead of thinning
@@ -1220,12 +1213,24 @@ export function buildRouteInterceptions(
       continue;
     }
     checked += 1;
-    if (declared.value.values.length === 0 && declared.value.skipped === 0) continue;
+    // Redirects have no phases: every one is applied before the filesystem, as `beforeFiles` is.
+    const phased = option === "rewrites";
+    const rules = phased
+      ? declared.value.rules
+      : declared.value.rules.map((rule) => ({ ...rule, phase: "beforeFiles" as const }));
+    // An unread rule could take a served path only from a phase that runs before it: any phase
+    // before a static file, and `afterFiles` too before a dynamic route the project has.
+    const skipped = (
+      phased ? declared.value.skipped : declared.value.skipped.map(() => "beforeFiles" as const)
+    ).filter((phase) => reachesFiles(phase, dynamicServed)).length;
+    if (rules.length === 0 && skipped === 0) continue;
 
-    const plain = declared.value.values.filter(isPlainPath);
     const routes: { pattern: string; serves: string }[] = [];
     const uncompared: string[] = [];
-    for (const pattern of plain) {
+    for (const rule of rules) {
+      if (!beforeStaticFiles(rule.phase)) continue;
+      const pattern = rule.source;
+      if (!isPlainPath(pattern)) continue;
       const exact = served.get(pattern);
       if (exact !== undefined) routes.push({ pattern, serves: exact });
       const others = [...served].filter(
@@ -1245,21 +1250,144 @@ export function buildRouteInterceptions(
       });
     }
 
+    const covered = coveredRoutes(rules, served, folding, reach);
+    routes.push(...covered.routes);
+    unread.push(
+      ...covered.unread.map((reason) => ({ subject: option, reason: `'${option}' ${reason}` })),
+    );
+
     if (routes.length === 0) {
-      unread.push(...partlyRead(option, declared.value.skipped));
+      unread.push(...partlyRead(option, skipped));
       continue;
     }
     findings.push({
       kind: "intercepted-route",
-      entry,
+      entry: page,
       option,
       routes,
       source: config.path,
-      unread: declared.value.skipped,
+      unread: skipped,
     });
   }
 
   return { findings, checked, unread };
+}
+
+/** Phases applied before the static files: every redirect, and a rewrite in `beforeFiles`. */
+function beforeStaticFiles(phase: UnreadPhase): boolean {
+  return phase === "beforeFiles" || phase === "unknown";
+}
+
+/** Phases applied before the dynamic routes: those, and `afterFiles`, which a list is. */
+function beforeDynamicRoutes(phase: UnreadPhase): boolean {
+  return beforeStaticFiles(phase) || phase === "afterFiles" || phase === "list";
+}
+
+function reachesFiles(phase: UnreadPhase, dynamicServed: boolean): boolean {
+  return beforeStaticFiles(phase) || (dynamicServed && beforeDynamicRoutes(phase));
+}
+
+/**
+ * What else can send a request into a route: the destination of each rewrite, in any phase, and
+ * a proxy. `unknown` names why that could not be read.
+ */
+type Reach =
+  | { readonly status: "known"; readonly destinations: readonly (readonly Segment[])[] }
+  | { readonly status: "unknown"; readonly reason: string };
+
+function reachIntoRoutes(
+  config: NextConfigSource,
+  entry:
+    | { readonly root: string; readonly pageExtensions: Resolved<readonly string[]> }
+    | undefined,
+): Reach {
+  if (
+    entry !== undefined &&
+    rootEntryFiles(entry.pageExtensions)
+      .filter(([first, second]) => /^(proxy|middleware)\./.test(second ?? first ?? ""))
+      .some((segments) => existsSync(join(entry.root, ...segments)))
+  ) {
+    return { status: "unknown", reason: "a proxy can rewrite a request to it" };
+  }
+  const rewrites = readRoutingRules(config, "rewrites");
+  if (rewrites.status !== "resolved") {
+    return { status: "unknown", reason: "'rewrites' could not be read for a destination into it" };
+  }
+  if (rewrites.value.skipped.length > 0) {
+    return { status: "unknown", reason: "a rewrite not read may have it as its destination" };
+  }
+  const destinations: Segment[][] = [];
+  for (const rule of rewrites.value.rules) {
+    if (rule.destination === undefined) {
+      return { status: "unknown", reason: "a rewrite's destination is not a literal" };
+    }
+    // An absolute URL leaves the application, so it lands in no route of it.
+    if (!rule.destination.startsWith("/")) continue;
+    const end = rule.destination.search(/[?#]/);
+    const segments = sourceSegments(end === -1 ? rule.destination : rule.destination.slice(0, end));
+    if (segments === undefined) {
+      return {
+        status: "unknown",
+        reason: `the rewrite destination ${rule.destination} is not read`,
+      };
+    }
+    destinations.push([...segments]);
+  }
+  return { status: "known", destinations };
+}
+
+/**
+ * Routes a parameterised rule takes every request of, so nothing reaches them.
+ *
+ * On 16.2.6 and 16.5.1 a redirect or `beforeFiles` rewrite runs before every route and an
+ * `afterFiles` rewrite before the dynamic ones; `fallback` runs after both. A rule with a
+ * condition takes only the requests meeting it, and a rule with `basePath: false` none of the
+ * prefixed ones, so neither covers a route. A route a rewrite's destination may land in is still
+ * reached through it.
+ */
+function coveredRoutes(
+  rules: readonly RoutingRule[],
+  served: ReadonlyMap<string, string>,
+  folding: Resolved<boolean>,
+  reach: Reach,
+): { routes: { pattern: string; serves: string }[]; unread: string[] } {
+  const routes: { pattern: string; serves: string }[] = [];
+  const unread: string[] = [];
+  const fold = folding.status === "resolved" && folding.value;
+  for (const rule of rules) {
+    if (isPlainPath(rule.source) || rule.unprefixed) continue;
+    if (!beforeDynamicRoutes(rule.phase)) continue;
+    const pattern = sourceSegments(rule.source);
+    if (pattern === undefined) continue;
+    for (const [path, serves] of served) {
+      const route = routeSegments(path);
+      if (route === undefined) continue;
+      if (!beforeStaticFiles(rule.phase) && !isDynamic(route)) continue;
+      const exactly = covers(pattern, route, false);
+      if (!exactly && !covers(pattern, route, true)) continue;
+      if (!exactly && folding.status !== "resolved") {
+        unread.push(
+          `was not compared for ${rule.source} against ${path}, which it covers only without regard to case, because '${CASE_SENSITIVE_ROUTES}' could not be read (${folding.reason})`,
+        );
+        continue;
+      }
+      if (!exactly && !fold) continue;
+      if (rule.condition === "conditional") continue;
+      if (rule.condition === "unknown") {
+        unread.push(
+          `was not compared for ${rule.source} against ${path}, because its has or missing may come from a spread`,
+        );
+        continue;
+      }
+      if (reach.status === "unknown") {
+        unread.push(`was not compared for ${rule.source} against ${path}, because ${reach.reason}`);
+        continue;
+      }
+      if (reach.destinations.some((destination) => overlaps(destination, route, fold))) continue;
+      routes.push({ pattern: rule.source, serves });
+    }
+  }
+  return { routes, unread };
 }
 
 /** The entry the redirect-loop constraint belongs to. */

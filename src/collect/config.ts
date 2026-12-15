@@ -1448,20 +1448,59 @@ export function readRuleSources(
   });
 }
 
-/** A rewrite's `source`, with the phase it is applied in. */
-export type RewriteRule = { readonly source: string; readonly phase: RulePhase };
+/**
+ * A routing rule as the comparison against the route tree needs it: its `source`, the phase it is
+ * applied in, its destination where that is a literal, and whether it applies to every request
+ * its source matches.
+ */
+export type RoutingRule = {
+  readonly source: string;
+  readonly phase: RulePhase;
+  /** Absent where the destination is not a string literal. */
+  readonly destination?: string;
+  /**
+   * `none` where the rule carries no `has` or `missing`; `unknown` where a spread could be carrying
+   * either. A conditional rule takes only the requests meeting its condition.
+   */
+  readonly condition: "none" | "conditional" | "unknown";
+  /** `basePath: false` written on the rule, which leaves its source unprefixed. */
+  readonly unprefixed: boolean;
+};
 
 /**
- * The rules `rewrites` declares, each with the phase it sits in. The phase decides what a rule can
- * reach: only `beforeFiles` runs before the filesystem is checked, so only a rule there is applied
- * to a path a page or route handler serves.
+ * The rules a routing option declares, each with its phase. The phase decides what a rule can
+ * reach: only `beforeFiles` runs before the filesystem is checked, `afterFiles` (which a returned
+ * list is) runs before dynamic routes, and `fallback` after both.
  */
-export function readRewriteRules(
+export function readRoutingRules(
   source: NextConfigSource | undefined,
-): Resolved<{ readonly rules: readonly RewriteRule[]; readonly skipped: readonly UnreadPhase[] }> {
-  return readRules(source, "rewrites", (rule, phase) => {
+  option: string,
+): Resolved<{ readonly rules: readonly RoutingRule[]; readonly skipped: readonly UnreadPhase[] }> {
+  return readRules(source, option, (rule, phase) => {
     const from = stringProperty(rule, "source");
-    return from === undefined ? undefined : { source: from, phase };
+    if (from === undefined) return undefined;
+    const has = propertyNamed(rule, "has");
+    const missing = propertyNamed(rule, "missing");
+    const basePath = propertyNamed(rule, "basePath");
+    const condition =
+      has === "maybeSpread" || missing === "maybeSpread"
+        ? "unknown"
+        : has !== undefined || missing !== undefined
+          ? "conditional"
+          : "none";
+    const unprefixed =
+      basePath !== undefined &&
+      basePath !== "opaque" &&
+      basePath !== "maybeSpread" &&
+      basePath.kind === ts.SyntaxKind.FalseKeyword;
+    const destination = stringProperty(rule, "destination");
+    return {
+      source: from,
+      phase,
+      condition,
+      unprefixed,
+      ...(destination === undefined ? {} : { destination }),
+    };
   });
 }
 

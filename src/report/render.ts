@@ -98,6 +98,7 @@ function renderGroup(
     }
     const suffix = entry.note ? ` ${paint(`— ${entry.note}`, DIM, options.colour)}` : "";
     lines.push(`    ${entry.title}${suffix}`);
+    if (entry.deprecated !== undefined) lines.push(`      deprecated: ${entry.deprecated}`);
     // The gain completes the note's sentence; the page is where to go next; the evidence, printed
     // last, is what to look at. A used entry with nothing to suggest prints neither line: a page
     // reference on an API the project already uses is a line nobody asked for.

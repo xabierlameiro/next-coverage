@@ -557,3 +557,19 @@ describe("the options the installed release removed", () => {
     expect(report.constraints.removedOptions).toEqual(removedOptions);
   });
 });
+
+describe("a used API its documentation marks deprecated", () => {
+  it("should publish what the page says on the entry", () => {
+    const entry = {
+      id: "file-conventions/route-segment-config/preferredRegion",
+      domain: "file-conventions",
+      title: "preferredRegion (deprecated)",
+      docs: { path: "p.md", url: "u" },
+      bucket: "used" as const,
+      evidence: ["app/page.tsx"],
+      deprecated: "Remove it.",
+    };
+    const report = serialiseReport({ ...BASE_RESULT, entries: [entry] }, OPTIONS);
+    expect(report.entries[0]?.deprecated).toBe("Remove it.");
+  });
+});

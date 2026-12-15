@@ -689,7 +689,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "abstained",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       why: "which linter a project runs is its own choice, not a gap in its Next.js adoption",
     },
   },
@@ -702,7 +702,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "abstained",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       why: "moving a project to TypeScript is a migration, not an API this tool suggests adopting",
     },
   },
@@ -966,7 +966,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a literal remote image host in the source that no remotePattern covers",
       outcome:
@@ -986,7 +986,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a declared dependency publishing untranspiled source, absent from the option",
       outcome:
@@ -1007,7 +1007,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition:
         "an App Router convention file whose extension pageExtensions does not cover, which " +
@@ -1285,7 +1285,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a rule routing a request away from a literal path the project also serves",
       outcome:
@@ -1304,7 +1304,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "the same rule, on the option that serves another path's response instead",
       outcome:
@@ -1323,7 +1323,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a rule taking a request away from a path the project serves",
       outcome:
@@ -1378,7 +1378,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "an allowed origin or a body limit set to what the framework already applies",
       outcome:
@@ -1397,7 +1397,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a client cache duration set to the one the framework already applies",
       outcome:
@@ -1415,7 +1415,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a logging key set to the value the framework already applies",
       outcome:
@@ -1528,7 +1528,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.2.7",
       failed: "condition",
       condition: "the flag on with the component it enables imported nowhere",
       outcome:
@@ -1547,7 +1547,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "the option set to the value the framework already applies",
       outcome:
@@ -1565,7 +1565,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "the option set to the value the framework already applies",
       outcome:
@@ -1749,7 +1749,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a caching strategy the ETag defeats",
       outcome:
@@ -1804,7 +1804,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       // Reopened against the page, which gives the arithmetic a condition could rest on: a path
       // revalidating every fifteen minutes under a one-hour expire time is served
@@ -1877,7 +1877,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a codebase that argues for serving the application under a path prefix",
       outcome:
@@ -1895,7 +1895,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "an asset in the public folder referenced without the prefix the page says to add",
       outcome:
@@ -1913,7 +1913,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a project reading the query parameter the option appends to asset requests",
       outcome:
@@ -1931,7 +1931,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a build whose asset hashes the project needs changed",
       outcome:
@@ -1949,7 +1949,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a script element that would not receive the attribute the option sets",
       outcome:
@@ -1973,7 +1973,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a client module the project loads for its side effects before hydration",
       outcome:
@@ -1992,7 +1992,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "an adapter module the configuration names and the project does not contain",
       outcome:
@@ -2121,7 +2121,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a project served in development from an origin the option does not allow",
       outcome:
@@ -2139,7 +2139,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a project that would want the indicator moved or hidden",
       outcome:
@@ -2156,7 +2156,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a project whose development page buffer the defaults size wrongly",
       outcome:
@@ -2396,7 +2396,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a project whose static assets the deployment could cache indefinitely",
       outcome:
@@ -2452,7 +2452,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       // Reopened on the reading that the installed release states its own default, so a condition
       // could rest on the copy being analysed rather than on a release number written here. The
@@ -2486,7 +2486,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a project exporting pages the option would map",
       outcome:
@@ -2510,7 +2510,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a project that would want the compiler API rather than the CLI checker",
       outcome:
@@ -2633,7 +2633,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "examined",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       failed: "condition",
       condition: "a project whose server-side fetches the keep-alive setting would change",
       outcome:
@@ -2781,19 +2781,19 @@ const CONDITIONS_FOR_DERIVED_PAGES: Readonly<Record<string, SuggestionPredicate>
 const EXAMINED_WITHOUT_A_CONDITION: Readonly<Record<string, PredicateSet["noSuggestion"]>> = {
   turbopackFileSystemCache: {
     kind: "examined",
-    measuredAgainst: "16.3.0",
+    measuredAgainst: "16.5.1",
     failed: "condition",
     condition:
       "a build environment that never preserves .next/cache, which is the one case the page argues for",
     outcome:
       "the page's actionable sentence points the other way — set the build key to false where " +
       "the cache will not be read — so there is no unset option for a would-apply to argue for; " +
-      "both keys are on by default on 16.3.0, and the reading it would need is of a Dockerfile " +
+      "both keys are on by default on 16.5.1, and the reading it would need is of a Dockerfile " +
       "or a CI job definition, which the scan reads none of",
   },
   staticGeneration: {
     kind: "examined",
-    measuredAgainst: "16.3.0",
+    measuredAgainst: "16.5.1",
     failed: "condition",
     condition:
       "a project whose build the three settings would size differently — how many times a failed " +
@@ -2807,7 +2807,7 @@ const EXAMINED_WITHOUT_A_CONDITION: Readonly<Record<string, PredicateSet["noSugg
   },
   turbopackIgnoreIssue: {
     kind: "examined",
-    measuredAgainst: "16.3.0",
+    measuredAgainst: "16.5.1",
     failed: "condition",
     condition:
       "a package the code imports and the project does not have, under a Turbopack script, which is the warning the page's own example suppresses",
@@ -2874,7 +2874,7 @@ export function configOptionPredicate(entry: SurfaceEntry): PredicateSet | undef
     detectUsed,
     noSuggestion: EXAMINED_WITHOUT_A_CONDITION[option] ?? {
       kind: "abstained",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       why: DERIVED_OPTION_REASON,
     },
   };

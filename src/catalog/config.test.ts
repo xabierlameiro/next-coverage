@@ -634,6 +634,15 @@ describe("the order the options are examined in", () => {
   });
 });
 
+describe("the release a verdict names", () => {
+  it("should name the last release documenting a page that was removed", () => {
+    // 16.3.0 removed the option and its page, so the verdict was never read against it. The page
+    // the verdict rests on is the one 16.2.7 ships.
+    const found = CONFIG_PREDICATES.find((p) => p.id === "config/next-config-js/viewTransition");
+    expect(found?.noSuggestion).toMatchObject({ kind: "examined", measuredAgainst: "16.2.7" });
+  });
+});
+
 describe("the sentence an examined option reads as", () => {
   it("should compose the reason from the condition and the outcome", () => {
     const reason = reasonFor({

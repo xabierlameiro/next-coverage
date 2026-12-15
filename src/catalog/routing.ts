@@ -82,7 +82,7 @@ export function routeSegmentConfigPredicate(entry: SurfaceEntry): PredicateSet |
     ...dismissal,
     noSuggestion: SEGMENT_REASON[symbol] ?? {
       kind: "abstained",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       why: "nothing in a route argues that it ought to carry a given segment option",
     },
   };
@@ -137,17 +137,17 @@ function removedByFlag(flag: string): Predicate {
 const SEGMENT_REASON: Readonly<Record<string, NoSuggestion>> = {
   maxDuration: {
     kind: "abstained",
-    measuredAgainst: "16.3.0",
+    measuredAgainst: "16.5.1",
     why: "nothing observable says how long a route takes, and guessing is not measuring",
   },
   runtime: {
     kind: "abstained",
-    measuredAgainst: "16.3.0",
+    measuredAgainst: "16.5.1",
     why: "choosing edge over node is a deployment decision the code does not argue for",
   },
   prefetch: {
     kind: "abstained",
-    measuredAgainst: "16.3.0",
+    measuredAgainst: "16.5.1",
     why: "how eagerly a route should be fetched is a product decision, not a property of its code",
   },
   // The three below took the group's fallback until it was split to argue each. The
@@ -159,7 +159,7 @@ const SEGMENT_REASON: Readonly<Record<string, NoSuggestion>> = {
   // on `REMOVED_BY_FLAG` above, and moved here verbatim rather than rephrased.
   dynamicParams: {
     kind: "examined",
-    measuredAgainst: "16.3.0",
+    measuredAgainst: "16.5.1",
     failed: "condition",
     condition:
       "a route exporting generateStaticParams without dynamicParams, which is the obvious heuristic for it",
@@ -172,12 +172,12 @@ const SEGMENT_REASON: Readonly<Record<string, NoSuggestion>> = {
   // before.
   instant: {
     kind: "abstained",
-    measuredAgainst: "16.3.0",
+    measuredAgainst: "16.5.1",
     why: "what a navigation into a segment ought to feel like is a product expectation, and the page's own values are assertions an author makes rather than facts a route states",
   },
   preferredRegion: {
     kind: "abstained",
-    measuredAgainst: "16.3.0",
+    measuredAgainst: "16.5.1",
     why: "where a route should run is a deployment decision, and its documentation title marks the option deprecated while its frontmatter declares no version, so a suggestion here would point at an option the reference is steering readers away from",
   },
 };
@@ -1149,7 +1149,7 @@ export const ROUTING_PREDICATES: readonly PredicateSet[] = [
     },
     noSuggestion: {
       kind: "abstained",
-      measuredAgainst: "16.3.0",
+      measuredAgainst: "16.5.1",
       why: "where a project puts its app directory is a layout choice, and either is supported",
     },
   },
@@ -1244,7 +1244,7 @@ export const ROUTING_PREDICATES: readonly PredicateSet[] = [
     id: "file-conventions/middleware",
     cost: "FS",
     detectUsed: (context) => matchRootFile(context, ["middleware.ts", "middleware.js"]),
-    noSuggestion: { kind: "delegated", to: "file-conventions/proxy", measuredAgainst: "16.3.0" },
+    noSuggestion: { kind: "delegated", to: "file-conventions/proxy", measuredAgainst: "16.5.1" },
   },
   {
     id: "file-conventions/instrumentation",

@@ -1060,19 +1060,20 @@ export function reopenedFrom(id: string): ReopenedFrom {
 }
 
 /**
- * The release an abstention was read against, where it is not the one the survey ran on. An entry
- * a later release introduced cannot have been read against an earlier one, and the sentence names
- * the release because it is a claim about what that page states.
+ * The release an abstention was read against, where it is not the one the survey ran on: an entry
+ * a later release introduced cannot have been read against an earlier one, and one whose page was
+ * re-read names the release it was re-read in. The sentence names the release because it is a
+ * claim about what that page states.
  */
 const MEASURED_LATER: Readonly<Record<string, string>> = {
-  "functions/navigation": "16.4.6",
-  "functions/prefetch": "16.4.6",
+  "functions/navigation": "16.5.1",
+  "functions/prefetch": "16.5.1",
   "functions/image-optimizer-transform": "16.5.1",
 };
 
 export function reasonFor(id: string): NoSuggestion {
   const delegate = DELEGATES_TO[id];
-  if (delegate !== undefined) return { kind: "delegated", to: delegate, measuredAgainst: "16.3.0" };
+  if (delegate !== undefined) return { kind: "delegated", to: delegate, measuredAgainst: "16.5.1" };
   const measured = MEASURED_AND_DROPPED[id];
   return measured === undefined
     ? { kind: "unwritten", why: "no condition written for reaching for this function" }

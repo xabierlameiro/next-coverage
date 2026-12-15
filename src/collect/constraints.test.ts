@@ -605,6 +605,69 @@ describe("a path the configuration routes away from", () => {
     expect(findings[0]?.routes[0]?.serves).toContain("favicon.png/route.ts");
   });
 
+  const caseOnly = (flag: string) =>
+    [
+      "export default {",
+      flag,
+      "  async redirects() {",
+      "    return [{ source: '/Cuenta', destination: '/', permanent: false }];",
+      "  },",
+      "};",
+    ].join("\n");
+  const CUENTA = { "app/cuenta/page.tsx": "export default () => null;" };
+
+  it("should take a source differing from a served path only in case as intercepting it", () => {
+    // The matcher folds case on the rule side unless the project turns that off: on 16.5.1 a
+    // redirect from /Cuenta answers /cuenta, and the page behind it is never reached.
+    const { config, tree } = projectWith(caseOnly(""), CUENTA);
+    const { findings, unread } = buildRouteInterceptions(config, tree);
+    expect(unread).toEqual([]);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.routes[0]?.pattern).toBe("/Cuenta");
+    expect(findings[0]?.routes[0]?.serves).toContain("cuenta/page.tsx");
+  });
+
+  it("should compare exactly where the project turns case-sensitive routes on", () => {
+    const { config, tree } = projectWith(
+      caseOnly("  experimental: { caseSensitiveRoutes: true },"),
+      CUENTA,
+    );
+    const { findings, checked, unread } = buildRouteInterceptions(config, tree);
+    expect(checked).toBe(2);
+    expect(findings).toEqual([]);
+    expect(unread).toEqual([]);
+  });
+
+  it("should name the case-only rule it left uncompared where the flag cannot be read", () => {
+    const { config, tree } = projectWith(
+      caseOnly("  experimental: { caseSensitiveRoutes: process.env.STRICT === '1' },"),
+      CUENTA,
+    );
+    const { findings, unread } = buildRouteInterceptions(config, tree);
+    expect(findings).toEqual([]);
+    expect(unread).toHaveLength(1);
+    expect(unread[0]?.subject).toBe("redirects");
+    expect(unread[0]?.reason).toContain("/Cuenta");
+    expect(unread[0]?.reason).toContain("experimental.caseSensitiveRoutes");
+  });
+
+  it("should still report an exact match where the flag cannot be read", () => {
+    const { config, tree } = projectWith(
+      [
+        "export default {",
+        "  experimental: { caseSensitiveRoutes: process.env.STRICT === '1' },",
+        "  async redirects() {",
+        "    return [{ source: '/cuenta', destination: '/', permanent: false }];",
+        "  },",
+        "};",
+      ].join("\n"),
+      CUENTA,
+    );
+    const { findings, unread } = buildRouteInterceptions(config, tree);
+    expect(findings).toHaveLength(1);
+    expect(unread).toEqual([]);
+  });
+
   it("should name the rules it could not read where the ones it read intercept nothing", () => {
     const { config, tree } = projectWith(
       [

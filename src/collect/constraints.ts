@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { Resolved } from "../types.js";
+import { type Resolved, resolved } from "../types.js";
 import type { NextConfigSource } from "./config.js";
 import { readFlag, readFlagList, readFlagPresence, readRuleSources } from "./config.js";
 import { proxyFiles } from "./conventions.js";
@@ -1130,6 +1130,24 @@ function partlyRead(option: string, skipped: number): readonly UnreadReading[] {
   ];
 }
 
+/** The flag the matcher reads to decide whether a rule's `source` is compared with case. */
+const CASE_SENSITIVE_ROUTES = "experimental.caseSensitiveRoutes";
+
+/**
+ * Whether a rule's `source` matches a path that differs from it only in case.
+ *
+ * The matcher builds every redirect, rewrite and header with `sensitive` set from this flag, and
+ * the flag defaults to `false`, the same way from 16.2 to 16.5; the 16.5 pages are the first to say
+ * so. Served paths are matched exactly either way, so only the rule side folds. The flag has no
+ * page of its own, and it is read regardless: ignoring it would report an interception the project
+ * turned off.
+ */
+function caseFolding(config: NextConfigSource): Resolved<boolean> {
+  const flag = readFlag(config, CASE_SENSITIVE_ROUTES);
+  if (flag.status !== "resolved") return flag;
+  return resolved(flag.value !== true);
+}
+
 export function buildRouteInterceptions(
   config: NextConfigSource | undefined,
   tree: RouteTree,
@@ -1141,6 +1159,7 @@ export function buildRouteInterceptions(
   if (config === undefined) return { findings: [], checked: 0, unread: [] };
 
   const served = servedPaths(tree);
+  const folding = caseFolding(config);
   const findings: InterceptedRouteFinding[] = [];
   const unread: UnreadReading[] = [];
   let checked = 0;
@@ -1158,10 +1177,28 @@ export function buildRouteInterceptions(
     checked += 1;
     if (declared.value.values.length === 0 && declared.value.skipped === 0) continue;
 
-    const routes = declared.value.values
-      .filter(isPlainPath)
-      .map((pattern) => ({ pattern, serves: served.get(pattern) }))
-      .filter((pair): pair is { pattern: string; serves: string } => pair.serves !== undefined);
+    const plain = declared.value.values.filter(isPlainPath);
+    const routes: { pattern: string; serves: string }[] = [];
+    const uncompared: string[] = [];
+    for (const pattern of plain) {
+      const exact = served.get(pattern);
+      if (exact !== undefined) routes.push({ pattern, serves: exact });
+      const others = [...served].filter(
+        ([path]) => path !== pattern && path.toLowerCase() === pattern.toLowerCase(),
+      );
+      if (others.length === 0) continue;
+      if (folding.status !== "resolved") {
+        uncompared.push(pattern);
+        continue;
+      }
+      if (folding.value) for (const [, serves] of others) routes.push({ pattern, serves });
+    }
+    if (uncompared.length > 0 && folding.status !== "resolved") {
+      unread.push({
+        subject: option,
+        reason: `'${option}' was not compared at ${uncompared.join(", ")}, which differs from a served path only in case, because '${CASE_SENSITIVE_ROUTES}' could not be read (${folding.reason})`,
+      });
+    }
 
     if (routes.length === 0) {
       unread.push(...partlyRead(option, declared.value.skipped));

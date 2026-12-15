@@ -991,6 +991,10 @@ const MEASURED_AND_DROPPED: Readonly<Record<string, string>> = {
     "inside a render the hand-rolled equivalent is a branch over a value the file does not define, returning ordinary elements; nothing in that shape separates a denial from any other condition, and a route handler answering 403 has no render to interrupt",
   "functions/unauthorized":
     "inside a render the hand-rolled equivalent is a branch over a value the file does not define, returning ordinary elements; nothing in that shape separates a denial from any other condition, and a route handler answering 401 has no render to interrupt",
+  // The module is the transformation step of image optimisation, run outside the server. Where
+  // images are optimised is a choice about deployment, and the source states none of it.
+  "functions/image-optimizer-transform":
+    "it moves image optimisation out of the server process, which is a choice about where a deployment does that work, and nothing in the source states where it should happen",
 };
 
 /**
@@ -1063,6 +1067,7 @@ export function reopenedFrom(id: string): ReopenedFrom {
 const MEASURED_LATER: Readonly<Record<string, string>> = {
   "functions/navigation": "16.4.6",
   "functions/prefetch": "16.4.6",
+  "functions/image-optimizer-transform": "16.5.1",
 };
 
 export function reasonFor(id: string): NoSuggestion {
@@ -1260,6 +1265,46 @@ function paramsThreadedToTheClient(context: PredicateContext): Suggestion {
       );
 }
 
+/** The entry whose condition is a client component styled with no registry to collect its rules. */
+const STYLE_REGISTRY_ENTRY = "functions/use-server-inserted-html";
+
+/** The web runtime only: a subpath such as `styled-components/native` renders no CSS. */
+const STYLED_COMPONENTS = "styled-components";
+
+const importsValueFrom = (file: SourceFileRecord, module: string, name?: string): boolean =>
+  (file.imports.get(module) ?? []).some(
+    (binding) => !binding.typeOnly && (name === undefined || binding.imported === name),
+  );
+
+/**
+ * Client components styled with styled-components, in a project that imports no
+ * `useServerInsertedHTML` to flush their rules into the server-rendered HTML.
+ *
+ * Without a `ServerStyleSheet` the library renders a client component's rules into a virtual tag
+ * and discards them on the server, so the page arrives unstyled and restyles on hydration. Server
+ * components are left out: from 6.4 they emit their rules inline, with no registry, and before 6.4
+ * they cannot render at all.
+ *
+ * One import of the hook anywhere silences it, because a registry wraps the root layout and covers
+ * the tree. It is strict because a registry can live where the scan does not read, such as a
+ * workspace package or a design system that ships its own.
+ */
+function clientStylesWithoutARegistry(context: PredicateContext): Verdict {
+  const registered = context.sources.files.some((file) =>
+    importsValueFrom(file, "next/navigation", "useServerInsertedHTML"),
+  );
+  if (registered) return NO_MATCH;
+  return evidenceOfPaths(
+    productionFiles(context.sources)
+      .filter((file) => context.graph.clientClosure.has(file.path))
+      .filter((file) => importsValueFrom(file, STYLED_COMPONENTS))
+      .map((file) => file.path)
+      .sort(),
+    "these client components are styled with styled-components, and no file flushes their rules through useServerInsertedHTML, so the server-rendered HTML carries none of them",
+    "a style registry collects the rules each render produces and inserts them ahead of the markup that uses them, so the page arrives styled instead of restyling when it hydrates",
+  );
+}
+
 /** Evidence already reduced to paths, for the conditions that filter rather than collect files. */
 function evidenceOfPaths(paths: readonly string[], note: string, gain: string): Suggestion {
   return paths.length === 0 ? NO_MATCH : suggest(paths, note, gain);
@@ -1300,6 +1345,7 @@ const GRAFO_CONDITIONS: ReadonlySet<string> = new Set([
   "functions/use-router",
   "functions/use-pathname",
   "functions/use-search-params",
+  STYLE_REGISTRY_ENTRY,
 ]);
 
 /**
@@ -1353,6 +1399,18 @@ export const FUNCTION_PREDICATES: readonly PredicateSet[] = Object.keys(FUNCTION
         ...gate,
         detectUsed,
         wouldApplyStrict: pathnameReadersUnderALayout,
+      };
+    }
+
+    // The registry the styling guide prescribes. Observed rather than proven, so strict.
+    if (id === STYLE_REGISTRY_ENTRY) {
+      return {
+        id,
+        cost,
+        ...conditionTier,
+        ...gate,
+        detectUsed,
+        wouldApplyStrict: clientStylesWithoutARegistry,
       };
     }
 

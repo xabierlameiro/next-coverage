@@ -1,0 +1,8 @@
+schema: spec-driven
+
+context: |
+  Write every artifact in English, as the rest of the repository is.
+  The API surface is derived from the documentation the installed `next` package ships; never
+  hand-maintain a list of pages or ids per release.
+  Behaviour must be deterministic: no ordering by locale, no network, nothing built or run.
+  When an input cannot be read with certainty the tool refuses and says why; it never guesses.

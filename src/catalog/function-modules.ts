@@ -55,6 +55,7 @@ export const FUNCTION_SHAPES: Readonly<Record<string, DetectionShape>> = {
   "functions/use-params": importedFrom("next/navigation"),
   "functions/use-selected-layout-segment": importedFrom("next/navigation"),
   "functions/use-selected-layout-segments": importedFrom("next/navigation"),
+  "functions/use-server-inserted-html": importedFrom("next/navigation"),
 
   "functions/catchError": importedFrom("next/error"),
   "functions/image-response": importedFrom("next/og"),
@@ -63,6 +64,11 @@ export const FUNCTION_SHAPES: Readonly<Record<string, DetectionShape>> = {
   "functions/use-report-web-vitals": importedFrom("next/web-vitals"),
 
   "functions/next-root-params": { kind: "module", module: "next/root-params" },
+  // The page is titled with the module path, not an export, so there is no symbol to derive.
+  "functions/image-optimizer-transform": {
+    kind: "module",
+    module: "next/experimental/image-optimizer-transform",
+  },
 
   "functions/generate-metadata": { kind: "export" },
   "functions/generate-viewport": { kind: "export" },

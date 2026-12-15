@@ -1,11 +1,12 @@
 import { join } from "node:path";
-import { describe, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   eachFixture,
   type Fixture,
   okAnalysis,
   PUBLIC_FIXTURES,
 } from "../test-support/fixtures.js";
+import { discoverProject } from "./collect/project.js";
 import type { Preset } from "./index.js";
 import { serialiseReport } from "./report/serialise.js";
 
@@ -63,4 +64,28 @@ describe("the reports on the pinned public projects", () => {
       },
     );
   }
+});
+
+/**
+ * The minors the tool supports, from the first that ships its documentation to the latest stable.
+ * A release users install with no project here is one a regression on would pass CI. Extend it when
+ * a new minor goes stable, in the change that pins a project on it.
+ */
+const SUPPORTED_MINORS = ["16.2", "16.3", "16.4", "16.5"] as const;
+
+describe("the releases the pinned public projects represent", () => {
+  it("should hold a project resolving each supported minor", () => {
+    const minorOf = (version: string) => version.split(".").slice(0, 2).join(".");
+    const held = new Set(PUBLIC_FIXTURES.map((fixture) => minorOf(fixture.next)));
+    expect(SUPPORTED_MINORS.filter((minor) => !held.has(minor))).toEqual([]);
+  });
+
+  eachFixture(PUBLIC_FIXTURES)(
+    "should have installed the release recorded for $fixture.name",
+    ({ fixture }) => {
+      const discovery = discoverProject(fixture.path);
+      if (discovery.kind !== "ok") throw new Error(`expected ${fixture.name} to discover`);
+      expect(discovery.project.installedNext?.version).toBe(fixture.next);
+    },
+  );
 });

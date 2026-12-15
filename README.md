@@ -49,8 +49,8 @@ for, the ones it already treats as server-external, the ones it already transpil
 gives an option you did not set. They report where your configuration says the same thing again.
 That is not advice to delete the line: a project may pin a value against a release that changes it.
 
-**Eight read your configuration against the rest of your project**: a path `redirects` or a
-`beforeFiles` rewrite routes away from while a file still answers there (one check each), a redirect whose
+**Eight read your configuration against the rest of your project**: a path, or every path of a
+route, that `redirects` or `rewrites` takes before a file answers there (one check each), a redirect whose
 destination its own source matches again, a module the configuration names and the project does
 not provide, an option whose scope is a bundler your scripts do not run, an option whose documented
 prerequisite is absent, an image source written without the `basePath` the documentation asks you

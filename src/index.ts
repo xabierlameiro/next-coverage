@@ -144,7 +144,10 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
     pagesByConfiguredKey(),
   );
   // Paths the configuration routes away from, which the project also serves a file at.
-  const interceptions = buildRouteInterceptions(project.config, tree);
+  const interceptions = buildRouteInterceptions(project.config, tree, {
+    root: project.root,
+    pageExtensions: project.pageExtensions,
+  });
   // Redirects whose destination their own source matches, which loop on every request they take.
   const loops = buildRedirectLoops(project.config);
   // The one constraint whose source is an instruction rather than a default, so it is asked of the

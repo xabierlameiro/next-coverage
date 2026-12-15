@@ -607,6 +607,51 @@ describe("a path the configuration routes away from", () => {
     expect(findings[0]?.routes[0]?.serves).toContain("favicon.png/route.ts");
   });
 
+  const PAGES = {
+    "app/otra/page.tsx": "export default () => null;",
+    "app/cuarta/page.tsx": "export default () => null;",
+  };
+
+  it("should not report a path a rule takes only under a condition", () => {
+    // On next start 16.5.1 /otra and /cuarta rendered their page for every request that did not
+    // meet the redirect's `has`, the redirect's `missing` or the rewrite's `has`.
+    const { config, tree } = projectWith(
+      [
+        "export default {",
+        "  redirects: async () => [",
+        "    { source: '/otra', destination: '/', permanent: false, has: [{ type: 'cookie', key: 'x' }] },",
+        "    { source: '/cuarta', destination: '/', permanent: false, missing: [{ type: 'header', key: 'y' }] },",
+        "  ],",
+        "  rewrites: async () => ({",
+        "    beforeFiles: [{ source: '/otra', destination: '/', has: [{ type: 'query', key: 'q' }] }],",
+        "  }),",
+        "};",
+      ].join("\n"),
+      PAGES,
+    );
+    const { findings, unread, checked } = buildRouteInterceptions(config, tree);
+    expect(checked).toBe(2);
+    expect(findings).toEqual([]);
+    expect(unread).toEqual([]);
+  });
+
+  it("should name a rule whose condition may come from a spread", () => {
+    const { config, tree } = projectWith(
+      [
+        "const when = { has: [{ type: 'cookie', key: 'x' }] };",
+        "export default {",
+        "  redirects: async () => [{ source: '/otra', destination: '/', permanent: false, ...when }],",
+        "};",
+      ].join("\n"),
+      PAGES,
+    );
+    const { findings, unread } = buildRouteInterceptions(config, tree);
+    expect(findings).toEqual([]);
+    expect(unread.map((u) => u.reason)).toEqual([
+      "'redirects' was not compared for /otra against /otra, because its has or missing may come from a spread",
+    ]);
+  });
+
   const caseOnly = (flag: string) =>
     [
       "export default {",

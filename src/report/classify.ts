@@ -448,7 +448,7 @@ const CONSTRAINT_NOTES = {
   "failing-combination":
     "the documentation names this combination of a setting and an installed version, and says what it does",
   "segment-config-removed":
-    "the documentation says this option removes these route segment configs, and these segments still export them",
+    "this option removes or does not accept these route segment configs, and these segments still export them",
   "absent-prerequisite":
     "the page names what this option needs to apply at all, and the project does not have it",
 } as const;

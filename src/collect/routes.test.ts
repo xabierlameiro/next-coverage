@@ -91,10 +91,124 @@ describe("structural issues", () => {
     expect(issues).toHaveLength(1);
   });
 
-  it("should report a slot with no default", () => {
-    const app = syntheticApp({ "dashboard/@modal/page.tsx": PAGE });
-    const issues = treeOf(app).issues.filter((i) => i.kind === "slot-without-default");
-    expect(issues).toHaveLength(1);
+  describe("a slot with nothing for a url a sibling renders", () => {
+    // Each case was built with `next build` 16.5.1; the comment says what the build did.
+    const unmatched = (files: Record<string, string>) =>
+      treeOf(syntheticApp({ "panel/layout.tsx": PAGE, ...files }))
+        .issues.filter((i) => i.kind === "slot-without-default")
+        .map((i) => (i.kind === "slot-without-default" ? [i.slot, i.urls] : []));
+
+    it("should name the slot and the url, which fails the build", () => {
+      expect(
+        unmatched({
+          "panel/page.tsx": PAGE,
+          "panel/@extra/page.tsx": PAGE,
+          "panel/sub/page.tsx": PAGE,
+        }),
+      ).toEqual([["@extra", ["/panel/sub"]]]);
+    });
+
+    it("should name children when a named slot renders a url the layout's pages do not", () => {
+      expect(
+        unmatched({
+          "panel/page.tsx": PAGE,
+          "panel/@extra/page.tsx": PAGE,
+          "panel/@extra/sub/page.tsx": PAGE,
+        }),
+      ).toEqual([["children", ["/panel/sub"]]]);
+    });
+
+    it("should ask nothing of a slot that renders what its siblings render, which builds", () => {
+      expect(unmatched({ "panel/page.tsx": PAGE, "panel/@extra/page.tsx": PAGE })).toEqual([]);
+    });
+
+    it("should take a default as answering for every url under it", () => {
+      expect(
+        unmatched({
+          "panel/page.tsx": PAGE,
+          "panel/@extra/page.tsx": PAGE,
+          "panel/@extra/sub/default.tsx": PAGE,
+          "panel/sub/page.tsx": PAGE,
+          "panel/sub/deep/page.tsx": PAGE,
+        }),
+      ).toEqual([]);
+    });
+
+    it("should take a catch-all page as answering for what is under it and ask nothing back", () => {
+      expect(
+        unmatched({
+          "panel/page.tsx": PAGE,
+          "panel/@extra/page.tsx": PAGE,
+          "panel/@extra/[...p]/page.tsx": PAGE,
+          "panel/sub/page.tsx": PAGE,
+          "panel/a/b/page.tsx": PAGE,
+        }),
+      ).toEqual([]);
+    });
+
+    it("should not take a dynamic page as answering for a static one, which fails the build", () => {
+      expect(
+        unmatched({
+          "panel/page.tsx": PAGE,
+          "panel/@extra/page.tsx": PAGE,
+          "panel/@extra/[slug]/page.tsx": PAGE,
+          "panel/sub/page.tsx": PAGE,
+        }),
+      ).toEqual([
+        ["children", ["/panel/[slug]"]],
+        ["@extra", ["/panel/sub"]],
+      ]);
+    });
+
+    it("should count a page in a route group and leave a route handler out", () => {
+      expect(
+        unmatched({
+          "panel/page.tsx": PAGE,
+          "panel/@extra/page.tsx": PAGE,
+          "panel/(g)/sub/page.tsx": PAGE,
+          "panel/api/route.ts": "export function GET() {}\n",
+        }),
+      ).toEqual([["@extra", ["/panel/sub"]]]);
+    });
+
+    it("should not take an intercepting route as answering for the url it intercepts", () => {
+      expect(
+        unmatched({
+          "panel/page.tsx": PAGE,
+          "panel/@modal/page.tsx": PAGE,
+          "panel/@modal/(.)photo/[id]/page.tsx": PAGE,
+          "panel/photo/[id]/page.tsx": PAGE,
+        }),
+      ).toEqual([["@modal", ["/panel/photo/[id]"]]]);
+    });
+
+    it("should ask nothing of children holding no page, which builds", () => {
+      expect(
+        unmatched({ "panel/@extra/page.tsx": PAGE, "panel/@extra/sub/page.tsx": PAGE }),
+      ).toEqual([]);
+    });
+
+    it("should ask nothing where the directory has no layout, which builds", () => {
+      const app = syntheticApp({
+        "panel/page.tsx": PAGE,
+        "panel/@extra/page.tsx": PAGE,
+        "panel/sub/page.tsx": PAGE,
+      });
+      expect(treeOf(app).issues.filter((i) => i.kind === "slot-without-default")).toEqual([]);
+    });
+
+    it("should compare a slot nested in a slot within the slot's own layout", () => {
+      expect(
+        unmatched({
+          "panel/page.tsx": PAGE,
+          "panel/@extra/page.tsx": PAGE,
+          "panel/@extra/layout.tsx": PAGE,
+          "panel/@extra/@inner/page.tsx": PAGE,
+          "panel/@extra/sub/page.tsx": PAGE,
+          "panel/sub/page.tsx": PAGE,
+        }),
+      ).toEqual([["@inner", ["/panel/sub"]]]);
+    });
   });
 
   it("should report two route groups resolving to the same url", () => {

@@ -2,8 +2,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { deriveSurface, documentsInstruction } from "./docs.js";
-import type { InstalledNext } from "./project.js";
+import { eachFixture, FIXTURES, pinnedFixture } from "../../test-support/fixtures.js";
+import { deriveSurface, documentsInstruction, readRemovedOptions } from "./docs.js";
+import { type InstalledNext, resolveInstalledNext } from "./project.js";
 
 describe("degraded path", () => {
   it("should report unavailable when there is no installed package", () => {
@@ -134,4 +135,63 @@ describe("a reference that cannot be located", () => {
     const file = packageWith({ "app/api-reference.md": page("API Reference") });
     expect(deriveSurface(file).status).toBe("unavailable");
   });
+});
+
+describe("the options an upgrade guide lists as removed", () => {
+  const ROW = (option: string, history: string, migration: string) =>
+    `| \`${option}\` | ${history} | ${migration} |`;
+  const GUIDE = [
+    "| Flag | Version history | Migration |",
+    "| ---- | --------------- | --------- |",
+    ROW(
+      "experimental.viewTransition",
+      "Introduced in 15.2.0 and removed in 16.3.0.",
+      "Remove the flag.",
+    ),
+    ROW("experimental.lockDistDir", "Introduced in 16.0.0 and removed in 16.5.0.", "Remove it."),
+    ROW("experimental.kept", "Introduced in 16.0.0.", "Nothing."),
+    "",
+  ].join("\n");
+
+  it("should read each row naming a release that removed the option", () => {
+    const installed = packageWith({ "01-app/02-guides/upgrading/version-16.md": GUIDE });
+    expect(readRemovedOptions(installed)).toEqual([
+      { option: "experimental.viewTransition", removedIn: "16.3.0", migration: "Remove the flag." },
+      { option: "experimental.lockDistDir", removedIn: "16.5.0", migration: "Remove it." },
+    ]);
+  });
+
+  it("should answer none where no guide shipped", () => {
+    expect(readRemovedOptions(packageWith({ "app/guides/other.md": GUIDE }))).toEqual([]);
+    expect(readRemovedOptions(undefined)).toEqual([]);
+  });
+});
+
+describe("the removed options the pinned releases document", () => {
+  const options = (name: string) =>
+    readRemovedOptions(resolveInstalledNext(pinnedFixture(name).path)).map((row) => [
+      row.option,
+      row.removedIn,
+    ]);
+
+  eachFixture(FIXTURES.filter((fixture) => fixture.next === "16.4.6"))(
+    "should read two on $fixture.name",
+    ({ fixture }) => {
+      expect(options(fixture.name)).toEqual([
+        ["experimental.viewTransition", "16.3.0"],
+        ["experimental.appNewScrollHandler", "16.4.0"],
+      ]);
+    },
+  );
+
+  eachFixture(FIXTURES.filter((fixture) => fixture.next === "16.5.1"))(
+    "should read three on $fixture.name",
+    ({ fixture }) => {
+      expect(options(fixture.name)).toEqual([
+        ["experimental.viewTransition", "16.3.0"],
+        ["experimental.appNewScrollHandler", "16.4.0"],
+        ["experimental.lockDistDir", "16.5.0"],
+      ]);
+    },
+  );
 });

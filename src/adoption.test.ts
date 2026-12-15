@@ -118,8 +118,14 @@ describe.skipIf(!FIXTURES.some(fixtureAvailable))("every referenced configuratio
     ({ fixture }) => {
       // The count falls when a value a constraint rests on cannot be read, such as a `basePath`
       // computed at load time. Such a constraint is named as unread, so none goes quiet.
+      // From 16.4 the upgrade guide lists options a release removed, which adds the check that
+      // the project no longer sets them.
       const { result } = okAnalysis(fixture);
-      expect(result.constraintsChecked + result.constraintsUnread.length).toBe(14);
+      const [major = 0, minor = 0] = fixture.next.split(".").map(Number);
+      const listsRemovals = major > 16 || (major === 16 && minor >= 4);
+      expect(result.constraintsChecked + result.constraintsUnread.length).toBe(
+        listsRemovals ? 15 : 14,
+      );
     },
   );
 });

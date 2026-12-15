@@ -320,6 +320,13 @@ export type SerialisedConstraints = {
    * package where the check rests on a version instead.
    */
   readonly unread: readonly { readonly subject: string; readonly reason: string }[];
+  /** Options the project sets that an upgrade guide of the installed release lists as removed. */
+  readonly removedOptions: readonly {
+    readonly option: string;
+    readonly removedIn: string;
+    readonly migration: string;
+    readonly source: string;
+  }[];
 };
 
 export type SerialisedContrastFinding = {
@@ -809,6 +816,12 @@ export function serialiseReport(result: CoverageResult, options: RenderOptions):
       unread: result.constraintsUnread.map((entry) => ({
         subject: entry.subject,
         reason: entry.reason,
+      })),
+      removedOptions: result.removedOptions.map((removed) => ({
+        option: removed.option,
+        removedIn: removed.removedIn,
+        migration: removed.migration,
+        source: removed.source,
       })),
     },
     build: serialiseBuild(result.contrast),

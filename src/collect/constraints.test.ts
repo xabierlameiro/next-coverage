@@ -15,6 +15,7 @@ import {
   buildFailingCombination,
   buildMissingModules,
   buildRedirectLoops,
+  buildRemovedOptions,
   buildRouteInterceptions,
   buildSegmentConfigRemoved,
   buildUnprefixedAssets,
@@ -2438,6 +2439,54 @@ describe("a redirect to its own source", () => {
         subject: "redirects",
         reason: "'redirects' holds 1 entry that is not a literal and was not checked",
       },
+    ]);
+  });
+});
+
+describe("the options the installed release removed", () => {
+  const ROWS = [
+    { option: "experimental.viewTransition", removedIn: "16.3.0", migration: "Remove the flag." },
+    { option: "experimental.lockDistDir", removedIn: "16.5.0", migration: "Remove it." },
+  ];
+
+  function configWith(contents: string): NextConfigSource | undefined {
+    const root = mkdtempSync(join(tmpdir(), "next-coverage-removed-"));
+    writeFileSync(join(root, "next.config.ts"), contents);
+    return readNextConfig(root);
+  }
+
+  const options = (contents: string, version: string) =>
+    buildRemovedOptions(configWith(contents), ROWS, version).findings.map((f) => f.option);
+
+  const BOTH = "export default { experimental: { viewTransition: true, lockDistDir: false } };";
+
+  it("should name each option set that the installed release or an earlier one removed", () => {
+    expect(options(BOTH, "16.5.1")).toEqual([
+      "experimental.viewTransition",
+      "experimental.lockDistDir",
+    ]);
+  });
+
+  it("should leave out an option a later release removes", () => {
+    expect(options(BOTH, "16.4.6")).toEqual(["experimental.viewTransition"]);
+    expect(options(BOTH, "16.5.0-canary.3")).toEqual(["experimental.viewTransition"]);
+  });
+
+  it("should say nothing where the project does not set them", () => {
+    const report = buildRemovedOptions(configWith("export default {};"), ROWS, "16.5.1");
+    expect(report).toEqual({ findings: [], checked: 1, unread: [] });
+  });
+
+  it("should carry what could not be read rather than call it unset", () => {
+    const report = buildRemovedOptions(
+      configWith("const experimental = load();\nexport default { experimental };"),
+      ROWS,
+      "16.5.1",
+    );
+    expect(report.findings).toEqual([]);
+    expect(report.unread.map((u) => u.subject)).toEqual([
+      "experimental.viewTransition",
+      "experimental.lockDistDir",
     ]);
   });
 });

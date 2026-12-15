@@ -13,6 +13,7 @@ import {
 } from "./config.js";
 import { proxyFiles, rootEntryFiles } from "./conventions.js";
 import type { FrameworkDefaults } from "./defaults.js";
+import type { RemovedOption } from "./docs.js";
 import type { ModuleGraph } from "./graph.js";
 import { reachableFrom } from "./graph.js";
 import { attributeLiteral } from "./jsx.js";
@@ -271,6 +272,28 @@ export type ConstraintReport = {
    * is the project's, and only the second is worth telling the project about.
    */
   readonly unread: readonly UnreadReading[];
+  /**
+   * Options the project still sets that an upgrade guide of the installed release lists as
+   * removed. Apart from the findings because no page of the API reference documents them any more,
+   * which is the point: there is no entry to file them under.
+   */
+  readonly removedOptions: readonly RemovedOptionFinding[];
+};
+
+/**
+ * A configuration option the project sets that the installed release no longer has.
+ *
+ * Measured on 16.4.6 and 16.5.1: `next build` warns "Unrecognized key(s)" and carries on, so the
+ * line does nothing. Where it held the `false` opt-out the guide names, the behaviour it opted out
+ * of is back.
+ */
+export type RemovedOptionFinding = {
+  readonly option: string;
+  readonly removedIn: string;
+  /** What the guide says to do, in its own words. */
+  readonly migration: string;
+  /** The file the option was read from. */
+  readonly source: string;
 };
 
 /** What `buildConstraints` produces: this constraint yields one kind of finding, and says so. */
@@ -284,6 +307,7 @@ export const EMPTY_CONSTRAINTS: ConstraintReport = {
   checked: 0,
   withoutEntry: 0,
   unread: [],
+  removedOptions: [],
 };
 
 /**
@@ -1484,4 +1508,69 @@ export function buildRedirectLoops(config: NextConfigSource | undefined): {
     checked: 1,
     unread,
   };
+}
+
+/** `16.5.1` before `16.5.0`'s prerelease and after `16.4.6`; a prerelease precedes its release. */
+function reached(installed: string, release: string): boolean {
+  const parse = (version: string) => {
+    const match = /^(\d+)\.(\d+)\.(\d+)(-.+)?/.exec(version);
+    return match === null
+      ? undefined
+      : {
+          numbers: [Number(match[1]), Number(match[2]), Number(match[3])],
+          pre: match[4] !== undefined,
+        };
+  };
+  const have = parse(installed);
+  const want = parse(release);
+  if (have === undefined || want === undefined) return false;
+  for (let i = 0; i < 3; i++) {
+    const a = have.numbers[i] as number;
+    const b = want.numbers[i] as number;
+    if (a !== b) return a > b;
+  }
+  return !have.pre;
+}
+
+/**
+ * Options the project sets that an upgrade guide of the installed release lists as removed by it
+ * or an earlier release. Presence is the reading: the guide says to remove the flag whatever it
+ * holds, and the build ignores it whatever it holds.
+ */
+export function buildRemovedOptions(
+  config: NextConfigSource | undefined,
+  documented: readonly RemovedOption[],
+  installedVersion: string | undefined,
+): {
+  readonly findings: readonly RemovedOptionFinding[];
+  readonly checked: number;
+  readonly unread: readonly UnreadReading[];
+} {
+  if (config === undefined || installedVersion === undefined) {
+    return { findings: [], checked: 0, unread: [] };
+  }
+  const removed = documented.filter((row) => reached(installedVersion, row.removedIn));
+  if (removed.length === 0) return { findings: [], checked: 0, unread: [] };
+
+  const findings: RemovedOptionFinding[] = [];
+  const unread: UnreadReading[] = [];
+  for (const row of removed) {
+    const presence = readFlagPresence(config, row.option);
+    if (presence.status !== "resolved") {
+      unread.push({
+        subject: row.option,
+        reason: `'${row.option}' could not be read, so whether it is still set was not checked`,
+      });
+      continue;
+    }
+    if (presence.value) {
+      findings.push({
+        option: row.option,
+        removedIn: row.removedIn,
+        migration: row.migration,
+        source: config.path,
+      });
+    }
+  }
+  return { findings, checked: 1, unread };
 }

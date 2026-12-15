@@ -53,6 +53,7 @@ function contrastOf(
   const constraints = {
     ...buildConstraints(sources, tree, buildGraph(sources)),
     withoutEntry: 0,
+    removedOptions: [],
     unread: [],
   };
   const read = readBuildOutput(root, sources);
@@ -213,6 +214,7 @@ describe("a build that cannot answer", () => {
     const constraints = {
       ...buildConstraints(sources, tree, buildGraph(sources)),
       withoutEntry: 0,
+      removedOptions: [],
       unread: [],
     };
     const report = buildContrast(

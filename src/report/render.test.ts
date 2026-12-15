@@ -72,6 +72,7 @@ const RESULT: CoverageResult = {
   constraintsContradicted: 0,
   constraintsWithoutEntry: 0,
   constraintsUnread: [],
+  removedOptions: [],
   contrast: EMPTY_CONTRAST,
   needingBuild: 0,
   weights: EMPTY_WEIGHTS,
@@ -1931,5 +1932,21 @@ describe("a redirect to its own source", () => {
     const output = renderReport(WITH_LOOP, OPTIONS);
     const line = output.split("\n").find((text) => text.includes("redirects to itself")) ?? "";
     expect(line).not.toMatch(/should|must|invalid|wrong|fix|error/i);
+  });
+});
+
+describe("the options the installed release removed", () => {
+  it("should name the option, the release and what the guide says to do", () => {
+    const removedOptions = [
+      {
+        option: "experimental.lockDistDir",
+        removedIn: "16.5.0",
+        migration: "Remove the flag.",
+        source: "/p/next.config.ts",
+      },
+    ];
+    expect(renderReport({ ...RESULT, removedOptions }, OPTIONS)).toContain(
+      "experimental.lockDistDir is set, and Next.js 16.5.0 removed it, so the build ignores it: Remove the flag.",
+    );
   });
 });

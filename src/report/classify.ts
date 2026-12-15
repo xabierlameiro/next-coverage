@@ -12,7 +12,12 @@ import type {
 } from "../catalog/types.js";
 import type { BoundaryLeak, BoundaryReport, DirectiveWithoutReason } from "../collect/boundary.js";
 import { EMPTY_BOUNDARY } from "../collect/boundary.js";
-import type { ConstraintFinding, ConstraintReport, UnreadReading } from "../collect/constraints.js";
+import type {
+  ConstraintFinding,
+  ConstraintReport,
+  RemovedOptionFinding,
+  UnreadReading,
+} from "../collect/constraints.js";
 import { EMPTY_CONSTRAINTS } from "../collect/constraints.js";
 import type { ContrastReport } from "../collect/contrast.js";
 import { EMPTY_CONTRAST } from "../collect/contrast.js";
@@ -281,6 +286,8 @@ export type CoverageResult = {
    * reason distinguishes a project this tool could not read from one with less to read.
    */
   readonly constraintsUnread: readonly UnreadReading[];
+  /** Options the project sets that the installed release removed, by its upgrade guide. */
+  readonly removedOptions: readonly RemovedOptionFinding[];
   /** What the build recorded against what this tool derived. */
   readonly contrast: ContrastReport;
   /** Entries left unevaluated because no build was available to answer for them. */
@@ -851,6 +858,7 @@ export function classify(
     constraintsContradicted: constraints.findings.length,
     constraintsWithoutEntry: constraints.withoutEntry,
     constraintsUnread: constraints.unread,
+    removedOptions: constraints.removedOptions,
     unmatchedDeclarations: entries.reduce(
       (total, entry) => total + (entry.unmatched?.declarations.length ?? 0),
       0,

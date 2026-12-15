@@ -612,6 +612,53 @@ describe("a path the configuration routes away from", () => {
     "app/cuarta/page.tsx": "export default () => null;",
   };
 
+  describe("a rule that sets basePath: false", () => {
+    // Measured on next start 16.5.1. With basePath '/base', a redirect from /otra left /base/otra
+    // serving its page and one from /base/cuarta took it; with no basePath, one from /otra took it.
+    const redirects = (base: string, ...sources: string[]) =>
+      [
+        "export default {",
+        base,
+        "  redirects: async () => [",
+        ...sources.map(
+          (source) =>
+            `    { source: '${source}', destination: '/', permanent: false, basePath: false },`,
+        ),
+        "  ],",
+        "};",
+      ].join("\n");
+    const taken = (config: string) => {
+      const project = projectWith(config, PAGES);
+      const report = buildRouteInterceptions(project.config, project.tree);
+      return {
+        patterns: report.findings.flatMap((f) => f.routes.map((r) => r.pattern)),
+        unread: report.unread.map((u) => u.reason),
+      };
+    };
+
+    it("should take a route only where the source spells the basePath out", () => {
+      expect(taken(redirects("  basePath: '/base',", "/otra", "/base/cuarta"))).toEqual({
+        patterns: ["/base/cuarta"],
+        unread: [],
+      });
+    });
+
+    it("should read the source as written where there is no basePath", () => {
+      expect(taken(redirects("", "/otra"))).toEqual({ patterns: ["/otra"], unread: [] });
+    });
+
+    it("should name the rule where the basePath cannot be read", () => {
+      expect(taken(redirects("  basePath: process.env.BASE,", "/otra"))).toEqual({
+        patterns: [],
+        unread: [
+          expect.stringContaining(
+            "'redirects' was not compared for /otra, which sets basePath: false, because 'basePath' could not be read",
+          ),
+        ],
+      });
+    });
+  });
+
   it("should not report a path a rule takes only under a condition", () => {
     // On next start 16.5.1 /otra and /cuarta rendered their page for every request that did not
     // meet the redirect's `has`, the redirect's `missing` or the rewrite's `has`.

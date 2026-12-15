@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { type Resolved, resolved } from "../types.js";
-import type { NextConfigSource } from "./config.js";
+import type { ConfigLiteral, NextConfigSource } from "./config.js";
 import {
   type RoutingRule,
   readFlag,
@@ -1216,6 +1216,7 @@ export function buildRouteInterceptions(
   if (config === undefined) return { findings: [], checked: 0, unread: [] };
 
   const served = servedPaths(tree);
+  const basePath = readFlag(config, "basePath");
   const folding = caseFolding(config);
   const reach = reachIntoRoutes(config, entry);
   const fold = folding.status === "resolved" && folding.value;
@@ -1256,11 +1257,21 @@ export function buildRouteInterceptions(
       if (!beforeStaticFiles(rule.phase)) continue;
       const pattern = rule.source;
       if (!isPlainPath(pattern)) continue;
+      const within = unprefixedPath(rule, basePath);
+      if (within.status !== "resolved") {
+        unread.push({
+          subject: option,
+          reason: `'${option}' was not compared for ${pattern}, which sets basePath: false, because 'basePath' could not be read (${within.reason})`,
+        });
+        continue;
+      }
+      const lookup = within.value;
+      if (lookup === undefined) continue;
       const taken: [path: string, serves: string][] = [];
-      const exact = served.get(pattern);
-      if (exact !== undefined) taken.push([pattern, exact]);
+      const exact = served.get(lookup);
+      if (exact !== undefined) taken.push([lookup, exact]);
       const others = [...served].filter(
-        ([path]) => path !== pattern && path.toLowerCase() === pattern.toLowerCase(),
+        ([path]) => path !== lookup && path.toLowerCase() === lookup.toLowerCase(),
       );
       if (others.length > 0 && folding.status !== "resolved") uncompared.push(pattern);
       else if (others.length > 0 && fold) taken.push(...others);
@@ -1319,6 +1330,29 @@ export function buildRouteInterceptions(
   }
 
   return { findings, checked, unread };
+}
+
+/**
+ * The served path a literal rule's source names. A rule's source is matched under the `basePath`,
+ * as the routes are, unless it sets `basePath: false`: then it is matched against the whole URL,
+ * so it names a route only by spelling the `basePath` out. Measured on 16.5.1 with `basePath:
+ * '/base'`: a `basePath: false` redirect from `/otra` left `/base/otra` serving its page, one from
+ * `/base/cuarta` took it, and with no `basePath` one from `/otra` took `/otra`. Undefined where
+ * the source lies outside the `basePath`, which no route does.
+ */
+function unprefixedPath(
+  rule: RoutingRule,
+  basePath: Resolved<ConfigLiteral | undefined>,
+): Resolved<string | undefined> {
+  if (!rule.unprefixed) return resolved(rule.source);
+  if (basePath.status !== "resolved") return basePath;
+  const prefix = basePath.value;
+  if (prefix === undefined || prefix === "") return resolved(rule.source);
+  if (typeof prefix !== "string") return resolved(undefined);
+  if (rule.source === prefix) return resolved("/");
+  return resolved(
+    rule.source.startsWith(`${prefix}/`) ? rule.source.slice(prefix.length) : undefined,
+  );
 }
 
 /** Phases applied before the static files: every redirect, and a rewrite in `beforeFiles`. */

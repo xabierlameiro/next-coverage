@@ -13,6 +13,7 @@ import {
   buildDefaultRestatements,
   buildFailingCombination,
   buildMissingModules,
+  buildRedirectLoops,
   buildRouteInterceptions,
   buildSegmentConfigRemoved,
   buildUnprefixedAssets,
@@ -144,6 +145,8 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
   );
   // Paths the configuration routes away from, which the project also serves a file at.
   const interceptions = buildRouteInterceptions(project.config, tree);
+  // Redirects whose destination their own source matches, which loop on every request they take.
+  const loops = buildRedirectLoops(project.config);
   // The one constraint whose source is an instruction rather than a default, so it is asked of the
   // documentation that shipped: a release that stops saying it stops this tool saying it too.
   const basePathDoc = catalog.entries.find((entry) => entry.surface.id === BASE_PATH_ENTRY);
@@ -169,6 +172,7 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
       ...slotModes.findings,
       ...restatements.findings,
       ...interceptions.findings,
+      ...loops.findings,
       ...unprefixed.findings,
       ...missing.findings,
       ...scoped.findings,
@@ -180,6 +184,7 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
       slotModes.checked +
       restatements.checked +
       interceptions.checked +
+      loops.checked +
       unprefixed.checked +
       missing.checked +
       scoped.checked +
@@ -196,6 +201,7 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
     // constraint reads a version from narrows the figure the same way, and said nothing until now.
     unread: [
       ...interceptions.unread,
+      ...loops.unread,
       ...unprefixed.unread,
       ...missing.unread,
       ...scoped.unread,

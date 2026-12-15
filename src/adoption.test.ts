@@ -119,7 +119,7 @@ describe.skipIf(!FIXTURES.some(fixtureAvailable))("every referenced configuratio
       // The count falls when a value a constraint rests on cannot be read, such as a `basePath`
       // computed at load time. Such a constraint is named as unread, so none goes quiet.
       const { result } = okAnalysis(fixture);
-      expect(result.constraintsChecked + result.constraintsUnread.length).toBe(13);
+      expect(result.constraintsChecked + result.constraintsUnread.length).toBe(14);
     },
   );
 });

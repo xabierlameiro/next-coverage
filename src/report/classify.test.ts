@@ -355,6 +355,7 @@ describe("contradicted constraints", () => {
   const REPORT = {
     checked: 1,
     withoutEntry: 0,
+    removedOptions: [],
     unread: [],
     findings: [
       {
@@ -423,6 +424,7 @@ describe("contradicted constraints", () => {
       {
         checked: 2,
         withoutEntry: 0,
+        removedOptions: [],
         unread: [],
         findings: [
           {
@@ -452,6 +454,7 @@ describe("contradicted constraints", () => {
     const result = classify(catalogue(), contextWith(), "default", EMPTY_LEDGER, undefined, {
       checked: 1,
       withoutEntry: 0,
+      removedOptions: [],
       unread: [],
       findings: [],
     });

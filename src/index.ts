@@ -14,13 +14,14 @@ import {
   buildFailingCombination,
   buildMissingModules,
   buildRedirectLoops,
+  buildRemovedOptions,
   buildRouteInterceptions,
   buildSegmentConfigRemoved,
   buildUnprefixedAssets,
 } from "./collect/constraints.js";
 import { buildContrast } from "./collect/contrast.js";
 import { readFrameworkDefaults } from "./collect/defaults.js";
-import { deriveSurface, documentsInstruction } from "./collect/docs.js";
+import { deriveSurface, documentsInstruction, readRemovedOptions } from "./collect/docs.js";
 import { buildGraph } from "./collect/graph.js";
 import { buildLedger } from "./collect/ledger.js";
 import { EMPTY_JOIN, joinRoutes, readBuildOutput, unavailableReason } from "./collect/output.js";
@@ -170,6 +171,12 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
   const removed = buildSegmentConfigRemoved(project.config, tree, sources);
   // An option whose page names a prerequisite this project does not have.
   const absent = buildAbsentPrerequisite(project.config, project.root, project.pageExtensions);
+  // Options the project still sets that an upgrade guide of the installed release lists as removed.
+  const removedOptions = buildRemovedOptions(
+    project.config,
+    readRemovedOptions(project.installedNext),
+    project.installedNext?.version,
+  );
   const constraints = {
     findings: [
       ...slotModes.findings,
@@ -193,7 +200,8 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
       scoped.checked +
       failing.checked +
       removed.checked +
-      absent.checked,
+      absent.checked +
+      removedOptions.checked,
     // Defaults the comparison walked past for having no entry to report against. Stated rather
     // than dropped: the checked figure alone describes a narrower walk than the one that ran.
     withoutEntry: restatements.withoutEntry,
@@ -210,7 +218,9 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
       ...scoped.unread,
       ...failing.unread,
       ...removed.unread,
+      ...removedOptions.unread,
     ],
+    removedOptions: removedOptions.findings,
   };
   const contrast = buildContrast(
     build,

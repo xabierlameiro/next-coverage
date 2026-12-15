@@ -611,6 +611,7 @@ export function renderReport(analysed: CoverageResult, asked: RenderOptions): st
   if (unfollowed !== undefined) notes.push(unfollowed);
   const skipped = skippedLinksNote(result.skippedLinks);
   if (skipped !== undefined) notes.push(skipped);
+  notes.push(...removedOptionNotes(result.removedOptions));
   const missing = missingPackagesNote(result.missingPackages);
   if (missing !== undefined) notes.push(missing);
   if (result.constraintsChecked > 0) {
@@ -827,6 +828,7 @@ export function renderFindings(analysed: CoverageResult, asked: RenderOptions): 
   if (unfollowed !== undefined) notes.push(unfollowed);
   const skipped = skippedLinksNote(result.skippedLinks);
   if (skipped !== undefined) notes.push(skipped);
+  notes.push(...removedOptionNotes(result.removedOptions));
   const held = modulesHeldUnreadNote(result.modulesHeldUnread);
   if (held !== undefined) notes.push(held);
   // Kept from the full report's footer because it is the one disclosure about something the run
@@ -1037,6 +1039,17 @@ const WHERE_A_LINK_LED: Readonly<Record<SkippedLink["leads"], string>> = {
   back: "leads back to a directory holding it",
   file: "leads to a file",
 };
+
+/**
+ * One line per option the installed release removed and the project still sets. Among the notes
+ * rather than under an entry, because no page documents the option any more.
+ */
+function removedOptionNotes(removed: CoverageResult["removedOptions"]): string[] {
+  return removed.map(
+    (found) =>
+      `${found.option} is set, and Next.js ${found.removedIn} removed it, so the build ignores it: ${found.migration}`,
+  );
+}
 
 function skippedLinksNote(skipped: CoverageResult["skippedLinks"]): string | undefined {
   if (skipped.length === 0) return undefined;

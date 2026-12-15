@@ -130,9 +130,12 @@ type ReferenceRoot =
  * Follows the reference segments down from the docs root. More than one directory answering to a
  * segment is refused rather than resolved: no layout ships two, so picking one would be a guess.
  */
-function locateReference(docsRoot: string): ReferenceRoot {
+function locateReference(
+  docsRoot: string,
+  path: readonly string[] = API_REFERENCE_SEGMENTS,
+): ReferenceRoot {
   let current = docsRoot;
-  for (const segment of API_REFERENCE_SEGMENTS) {
+  for (const segment of path) {
     const matches = safeReadDir(current)
       .filter((entry) => entry.isDirectory() && stripOrderPrefix(entry.name) === segment)
       .map((entry) => entry.name)
@@ -231,6 +234,62 @@ export function documentsInstruction(docPath: string, instruction: string): bool
   } catch {
     return false;
   }
+}
+
+/** An option an upgrade guide says a release removed, with what the guide says to do instead. */
+export type RemovedOption = {
+  /** The configuration path, as the guide writes it: `experimental.lockDistDir`. */
+  readonly option: string;
+  /** The release the guide names as removing it. */
+  readonly removedIn: string;
+  /** The guide's migration cell, in its own words. */
+  readonly migration: string;
+};
+
+const UPGRADING_SEGMENTS = ["app", "guides", "upgrading"] as const;
+
+/**
+ * Options the upgrade guides that shipped with the installed package list as removed.
+ *
+ * Read from the guides' tables rather than named here: a row is an option in backticks, a version
+ * history cell saying "removed in X.Y.Z" and a migration cell, and a release that removes another
+ * option adds a row. 16.4 lists `viewTransition` and `appNewScrollHandler`, 16.5 adds
+ * `lockDistDir`. A guide that is missing or unreadable answers none, so nothing is claimed.
+ */
+export function readRemovedOptions(installed: InstalledNext | undefined): readonly RemovedOption[] {
+  if (installed === undefined) return [];
+  const located = locateReference(join(installed.realPath, DOCS_ROOT), UPGRADING_SEGMENTS);
+  if (located.kind !== "found") return [];
+
+  const found = new Map<string, RemovedOption>();
+  const guides = safeReadDir(located.path)
+    .filter((entry) => entry.isFile() && /^version-\d+\.md$/.test(entry.name))
+    .map((entry) => entry.name)
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const guide of guides) {
+    let text: string;
+    try {
+      text = readFileSync(join(located.path, guide), "utf8");
+    } catch {
+      continue;
+    }
+    for (const line of text.split("\n")) {
+      if (!line.startsWith("|")) continue;
+      const cells = line
+        .split("|")
+        .slice(1, -1)
+        .map((cell) => cell.trim());
+      const option = /^`([A-Za-z][\w.]*)`$/.exec(cells[0] ?? "")?.[1];
+      const removedIn = cells
+        .map((cell) => /\bremoved in (\d+\.\d+\.\d+)/i.exec(cell)?.[1])
+        .find((version) => version !== undefined);
+      const migration = cells.at(-1);
+      if (option === undefined || removedIn === undefined || migration === undefined) continue;
+      if (cells.length < 3) continue;
+      found.set(option, { option, removedIn, migration });
+    }
+  }
+  return [...found.values()];
 }
 
 export function deriveSurface(installed: InstalledNext | undefined): SurfaceDerivation {

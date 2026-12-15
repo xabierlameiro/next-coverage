@@ -73,6 +73,7 @@ const BASE_RESULT: CoverageResult = {
   constraintsContradicted: 8,
   constraintsWithoutEntry: 0,
   constraintsUnread: [],
+  removedOptions: [],
   contrast: EMPTY_CONTRAST,
   needingBuild: 0,
   weights: EMPTY_WEIGHTS,
@@ -539,5 +540,20 @@ describe("a reopened condition in the contract", () => {
     const report = withReopened(3);
     const carrying = report.entries.filter((entry) => entry.reopenedFrom !== undefined);
     expect(report.totals.reopenedConditions).toBe(carrying.length);
+  });
+});
+
+describe("the options the installed release removed", () => {
+  it("should publish each with its release and migration", () => {
+    const removedOptions = [
+      {
+        option: "experimental.lockDistDir",
+        removedIn: "16.5.0",
+        migration: "Remove the flag.",
+        source: "/p/next.config.ts",
+      },
+    ];
+    const report = serialiseReport({ ...BASE_RESULT, removedOptions }, OPTIONS);
+    expect(report.constraints.removedOptions).toEqual(removedOptions);
   });
 });

@@ -15,3 +15,5 @@ coverage/
 
 # Pinned projects, materialized by `pnpm fixtures`.
 .fixtures/
+
+openspec/

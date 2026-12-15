@@ -120,7 +120,7 @@ const CASES: readonly {
   {
     id: "file-conventions/default",
     fixture: "incomplete-app",
-    evidence: fileIn("incomplete-app", "app", "panel", "@lateral"),
+    evidence: fileIn("incomplete-app", "app", "panel"),
   },
   {
     id: "directives/use-cache",

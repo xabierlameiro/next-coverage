@@ -47,7 +47,15 @@ export type TreeIssue =
       readonly urlPath: string;
       readonly directories: readonly string[];
     }
-  | { readonly kind: "slot-without-default"; readonly slot: string; readonly directory: string }
+  | {
+      readonly kind: "slot-without-default";
+      /** `@modal`, or `children` for the slot a layout's own pages fill. */
+      readonly slot: string;
+      /** Where the default goes: the slot's directory, or the layout's for `children`. */
+      readonly directory: string;
+      /** URLs a sibling slot renders that this one has no page or default for. */
+      readonly urls: readonly string[];
+    }
   | { readonly kind: "casing-near-miss"; readonly file: string; readonly expected: string }
   | {
       readonly kind: "skipped-symlink";
@@ -227,10 +235,6 @@ function buildNode(
   if (active.some((c) => c.name === "route") && active.some((c) => c.name === "page")) {
     issues.push({ kind: "route-page-conflict", urlPath, directory });
   }
-  if (kind === "slot" && !active.some((c) => c.name === "default")) {
-    issues.push({ kind: "slot-without-default", slot: dirName, directory });
-  }
-
   const node: RouteNode = {
     dirName,
     kind,
@@ -267,6 +271,120 @@ function pagesByUrl(node: RouteNode, found: Map<string, string[]>): Map<string, 
   return found;
 }
 
+/** A page or default a slot holds, by the segments under the slot that lead to it. */
+type SlotEntry = {
+  readonly by: "page" | "default";
+  /** Dynamic segments by their shape alone, which is how two slots are matched. */
+  readonly shape: readonly string[];
+  readonly urlPath: string;
+};
+
+function segmentShape(node: RouteNode): string {
+  switch (node.kind) {
+    case "dynamic":
+      return "[]";
+    case "catch-all":
+      return "[...]";
+    case "optional-catch-all":
+      return "[[...]]";
+    default:
+      return node.dirName;
+  }
+}
+
+/**
+ * Pages and defaults under one slot. A slot nested deeper belongs to a layout of its own, and an
+ * intercepting route does not answer for the URL it intercepts: a slot holding only one still
+ * fails the build for that URL. Route handlers are not rendered by a slot, so they ask nothing.
+ */
+function slotEntries(node: RouteNode, shape: readonly string[], found: SlotEntry[]): SlotEntry[] {
+  for (const c of node.conventions) {
+    if (c.skippedForFlag !== undefined) continue;
+    if (c.name === "page" || c.name === "default") {
+      found.push({ by: c.name, shape, urlPath: node.urlPath });
+    }
+  }
+  for (const child of node.children) {
+    if (child.kind === "slot" || child.kind === "intercepting") continue;
+    slotEntries(child, child.kind === "group" ? shape : [...shape, segmentShape(child)], found);
+  }
+  return found;
+}
+
+/**
+ * Whether a slot renders something on a URL of the given shape: a page of that shape, a catch-all
+ * page above it, or a default at or above it. A dynamic segment matches only a dynamic one, so a
+ * `[slug]` page does not answer for a sibling's `sub`.
+ */
+function rendersOn(entries: readonly SlotEntry[], shape: readonly string[]): boolean {
+  return entries.some((entry) => {
+    const last = entry.shape.at(-1);
+    const prefix =
+      entry.by === "default" || last === "[...]" || last === "[[...]]"
+        ? entry.shape.slice(0, entry.by === "default" ? entry.shape.length : -1)
+        : entry.shape;
+    if (!prefix.every((segment, i) => shape[i] === segment)) return false;
+    if (entry.by === "default" || last === "[[...]]") return shape.length >= prefix.length;
+    if (last === "[...]") return shape.length > prefix.length;
+    return shape.length === prefix.length;
+  });
+}
+
+/**
+ * Slots of one layout that have nothing to render on a URL a sibling renders, `children` among
+ * them. Measured on 16.4.6 and 16.5.1, `next build` fails on each one ("Parallel route slots
+ * cannot render the same URLs"); 16.2.6 builds and the URL 404s, or fails asking for a default.
+ *
+ * Only where the directory has a layout: without one, the build passes whatever the slots hold.
+ * A catch-all page asks nothing of its siblings, and `children` holding no page at all is not
+ * asked either; both measured. A named slot is asked even when it holds only an intercepting
+ * route.
+ */
+function unmatchedSlots(node: RouteNode): TreeIssue[] {
+  const slots = node.children.filter((child) => child.kind === "slot");
+  const hasLayout = node.conventions.some(
+    (c) => c.name === "layout" && c.skippedForFlag === undefined,
+  );
+  if (slots.length === 0 || !hasLayout) return [];
+
+  const own = slotEntries(
+    { ...node, children: node.children.filter((c) => c.kind !== "slot") },
+    [],
+    [],
+  );
+  const branches = [
+    ...(own.length === 0 ? [] : [{ slot: "children", directory: node.directory, entries: own }]),
+    ...slots.map((slot) => ({
+      slot: slot.dirName,
+      directory: slot.directory,
+      entries: slotEntries(slot, [], []),
+    })),
+  ];
+
+  const found: TreeIssue[] = [];
+  for (const branch of branches) {
+    const urls = new Set<string>();
+    for (const other of branches) {
+      if (other.slot === branch.slot) continue;
+      for (const entry of other.entries) {
+        if (entry.by !== "page") continue;
+        const last = entry.shape.at(-1);
+        if (last === "[...]" || last === "[[...]]") continue;
+        if (!rendersOn(branch.entries, entry.shape)) urls.add(entry.urlPath);
+      }
+    }
+    if (urls.size > 0) {
+      found.push({
+        kind: "slot-without-default",
+        slot: branch.slot,
+        directory: branch.directory,
+        urls: [...urls].sort(),
+      });
+    }
+  }
+  return found;
+}
+
 export function buildRouteTree(options: BuildOptions): RouteTree {
   const nodes: RouteNode[] = [];
   const issues: TreeIssue[] = [];
@@ -292,6 +410,7 @@ export function buildRouteTree(options: BuildOptions): RouteTree {
       issues.push({ kind: "route-group-collision", urlPath, directories });
     }
   }
+  for (const node of nodes) issues.push(...unmatchedSlots(node));
 
   return { root, nodes, issues, implicitChildrenSlot: true };
 }

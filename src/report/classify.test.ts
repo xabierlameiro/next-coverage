@@ -1036,7 +1036,12 @@ describe("the links the route walk did not follow", () => {
       ...emptyTree,
       issues: [
         { kind: "skipped-symlink", directory: `${ROOT}/app/shared`, leads: "outside" },
-        { kind: "slot-without-default", slot: "@modal", directory: `${ROOT}/app/@modal` },
+        {
+          kind: "slot-without-default",
+          slot: "@modal",
+          directory: `${ROOT}/app/@modal`,
+          urls: ["/"],
+        },
         { kind: "skipped-symlink", directory: `${ROOT}/app/loop`, leads: "back" },
       ],
     };

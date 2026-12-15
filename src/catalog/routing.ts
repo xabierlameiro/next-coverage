@@ -1068,7 +1068,8 @@ export const ROUTING_PREDICATES: readonly PredicateSet[] = [
   conventionOnly("file-conventions/global-not-found", "global-not-found", GLOBAL_NOT_FOUND),
 
   {
-    // A slot without a default 404s on refresh. That is a fact about Next.js, not an opinion.
+    // A slot with nothing for a URL a sibling renders fails the build from 16.4, measured; the
+    // tree issue says where.
     id: "file-conventions/default",
     cost: "FS",
     detectUsed: usesConvention("default"),
@@ -1080,8 +1081,8 @@ export const ROUTING_PREDICATES: readonly PredicateSet[] = [
         ? NO_MATCH
         : suggest(
             missing,
-            "these parallel slots 404 on a hard navigation without a default",
-            "a default file gives the slot something to render on a hard navigation instead of a 404",
+            "these parallel slots have no page or default for a URL a sibling slot renders, which fails `next build` from 16.4, and fails it or 404s before it",
+            "a default file gives the slot something to render on every URL its siblings render",
           );
     },
   },

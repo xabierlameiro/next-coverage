@@ -2805,6 +2805,18 @@ const EXAMINED_WITHOUT_A_CONDITION: Readonly<Record<string, PredicateSet["noSugg
       "source — and the page names no situation of its own beyond advanced use cases, so there is " +
       "no sentence to convert either",
   },
+  turbopackGc: {
+    kind: "examined",
+    measuredAgainst: "16.5.1",
+    failed: "condition",
+    condition:
+      "a project whose Turbopack caches grow unbounded with garbage collection off, which is the one state the option changes",
+    outcome:
+      "garbage collection is on by default from 16.5.0 and the page's actionable sentence turns it " +
+      "off, so an unset option is already the state a would-apply would argue for; on 16.4 and " +
+      "earlier it defaulted to off and the page named no situation that calls for it, and the " +
+      "growth it answers is of a cache directory on the machine, which the scan does not read",
+  },
   turbopackIgnoreIssue: {
     kind: "examined",
     measuredAgainst: "16.5.1",

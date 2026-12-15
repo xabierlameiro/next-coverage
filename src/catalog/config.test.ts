@@ -2724,6 +2724,26 @@ describe("the cache, expiry and request-handling family, reopened", () => {
     });
   });
 
+  describe("turbopackGc is examined and produces no condition", () => {
+    it("should record that garbage collection is already on by default", () => {
+      const predicates = configOptionPredicate(surface(idOf("turbopackGc")));
+      const silence = predicates?.noSuggestion;
+      expect(silence?.kind).toBe("examined");
+      if (silence?.kind !== "examined") return;
+      expect(silence.measuredAgainst).toBe("16.5.1");
+      expect(silence.outcome).toContain("on by default from 16.5.0");
+      expect(predicates?.wouldApplyStrict).toBeUndefined();
+    });
+
+    it("should report the option as used where the project sets it", () => {
+      const entry = surface(idOf("turbopackGc"));
+      const context = project({
+        "next.config.ts": "export default { experimental: { turbopackGc: false } };",
+      });
+      expect(configOptionPredicate(entry)?.detectUsed(context, entry).matched).toBe(true);
+    });
+  });
+
   describe("staticGeneration is examined and produces no condition", () => {
     it("should record the condition tried and the outcome that refused it", () => {
       const predicates = configOptionPredicate(surface(idOf("staticGeneration")));

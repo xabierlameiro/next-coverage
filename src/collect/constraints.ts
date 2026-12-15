@@ -1194,6 +1194,7 @@ export function buildRouteInterceptions(
   const served = servedPaths(tree);
   const folding = caseFolding(config);
   const reach = reachIntoRoutes(config, entry);
+  const fold = folding.status === "resolved" && folding.value;
   const dynamicServed = [...served].some(([path]) => {
     const segments = routeSegments(path);
     return segments !== undefined && isDynamic(segments);
@@ -1231,17 +1232,29 @@ export function buildRouteInterceptions(
       if (!beforeStaticFiles(rule.phase)) continue;
       const pattern = rule.source;
       if (!isPlainPath(pattern)) continue;
+      const taken: [path: string, serves: string][] = [];
       const exact = served.get(pattern);
-      if (exact !== undefined) routes.push({ pattern, serves: exact });
+      if (exact !== undefined) taken.push([pattern, exact]);
       const others = [...served].filter(
         ([path]) => path !== pattern && path.toLowerCase() === pattern.toLowerCase(),
       );
-      if (others.length === 0) continue;
-      if (folding.status !== "resolved") {
-        uncompared.push(pattern);
-        continue;
+      if (others.length > 0 && folding.status !== "resolved") uncompared.push(pattern);
+      else if (others.length > 0 && fold) taken.push(...others);
+      // A rewrite whose destination lands on the path still serves its file there: on 16.5.1 the
+      // page rendered at /otra under a rewrite from /otra to a path a redirect had taken.
+      for (const [path, serves] of taken) {
+        const route = routeSegments(path);
+        if (route === undefined) continue;
+        if (reach.status === "unknown") {
+          unread.push({
+            subject: option,
+            reason: `'${option}' was not compared for ${pattern} against ${path}, because ${reach.reason}`,
+          });
+          continue;
+        }
+        if (reach.destinations.some((destination) => overlaps(destination, route, fold))) continue;
+        routes.push({ pattern, serves });
       }
-      if (folding.value) for (const [, serves] of others) routes.push({ pattern, serves });
     }
     if (uncompared.length > 0 && folding.status !== "resolved") {
       unread.push({

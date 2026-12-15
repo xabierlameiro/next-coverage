@@ -3,10 +3,10 @@ name: PR body
 # Removes the footer an assistant appends to a pull request body. On demand it sweeps every pull
 # request, open or closed.
 #
-# pull_request_target so the token can edit the body on any pull request. Nothing from the pull
-# request is checked out or run: the body is read through the API and only rewritten.
+# Nothing from the pull request is checked out or run: the body is read through the API and only
+# rewritten. A pull request from a fork gets a read-only token, and carries no such footer.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened]
   workflow_dispatch:
 

@@ -439,6 +439,8 @@ const CONSTRAINT_NOTES = {
     "the framework applies these to every project, so the configuration states what it already does",
   "intercepted-route":
     "the configuration routes these paths elsewhere, so the files answering at them are not reached",
+  "redirect-loop":
+    "these rules send a request to a path they match again, so it never reaches a response",
   "unprefixed-asset":
     "the documentation asks for this value to be written here by hand, and these are requested without it",
   "missing-module":
@@ -455,11 +457,13 @@ const CONSTRAINT_NOTES = {
 
 function constraintsFor(id: string, constraints: ConstraintReport) {
   const items = constraints.findings.filter((finding) => finding.entry === id);
-  const first = items[0];
-  if (first === undefined) return undefined;
+  if (items.length === 0) return undefined;
   // The note explains the rule, and the rules differ. One note for the channel described the
-  // only constraint it had, and would misdescribe every one added beside it.
-  return { note: CONSTRAINT_NOTES[first.kind], items };
+  // only constraint it had, and would misdescribe every one added beside it. An entry carrying two
+  // kinds — `redirects` routing one path away and sending another back to itself — gets both, in
+  // the order its findings come, so neither reads under the other's explanation.
+  const notes = [...new Set(items.map((finding) => CONSTRAINT_NOTES[finding.kind]))];
+  return { note: notes.join("; and "), items };
 }
 
 /** The release a verdict or an installation names, down to the minor. */

@@ -178,6 +178,16 @@ function renderGroup(
           }
           continue;
         }
+        if (finding.kind === "redirect-loop") {
+          // The rule, and what its source does with the destination. Not that it is a mistake to
+          // write: what the framework does with it is the whole claim.
+          for (const rule of finding.rules) {
+            lines.push(
+              `        ${rule.source} ${paint(`redirects to ${rule.destination}, which the same rule matches again, so the request redirects to itself`, DIM, options.colour)}`,
+            );
+          }
+          continue;
+        }
         if (finding.kind === "unprefixed-asset") {
           // The value the documentation asks for, and the sources written without it. Not that
           // they are wrong: a project may serve those paths through a rewrite of its own.

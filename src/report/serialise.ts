@@ -85,6 +85,13 @@ export type SerialisedConstraint =
       readonly unread: number;
     }
   | {
+      readonly kind: "redirect-loop";
+      readonly entry: string;
+      readonly option: string;
+      readonly rules: readonly { readonly source: string; readonly destination: string }[];
+      readonly source: string;
+    }
+  | {
       readonly kind: "unprefixed-asset";
       readonly entry: string;
       readonly option: string;
@@ -511,6 +518,17 @@ function serialiseConstraint(finding: ConstraintFinding): SerialisedConstraint {
         routes: finding.routes.map((route) => ({ pattern: route.pattern, serves: route.serves })),
         source: finding.source,
         unread: finding.unread,
+      };
+    case "redirect-loop":
+      return {
+        kind: "redirect-loop",
+        entry: finding.entry,
+        option: finding.option,
+        rules: finding.rules.map((rule) => ({
+          source: rule.source,
+          destination: rule.destination,
+        })),
+        source: finding.source,
       };
     case "unprefixed-asset":
       return {

@@ -1891,3 +1891,45 @@ describe("a segment still exporting what the configuration removed", () => {
     expect(line).not.toMatch(/should|must|invalid|wrong|fix/i);
   });
 });
+
+describe("a redirect to its own source", () => {
+  const WITH_LOOP = {
+    ...RESULT,
+    constraintsContradicted: 1,
+    entries: [
+      {
+        id: "config/next-config-js/redirects",
+        domain: "config",
+        title: "redirects",
+        docs: DOCS,
+        bucket: "used" as const,
+        evidence: ["next.config.ts"],
+        constraints: {
+          note: "these rules send a request to a path they match again, so it never reaches a response",
+          items: [
+            {
+              kind: "redirect-loop" as const,
+              entry: "config/next-config-js/redirects",
+              option: "redirects",
+              rules: [{ source: "/Cuenta", destination: "/cuenta?ref=1" }],
+              source: "next.config.ts",
+            },
+          ],
+        },
+      },
+    ],
+  };
+
+  it("should name the rule and where it sends the request", () => {
+    const output = renderReport(WITH_LOOP, OPTIONS);
+    expect(output).toContain(
+      "/Cuenta redirects to /cuenta?ref=1, which the same rule matches again, so the request redirects to itself",
+    );
+  });
+
+  it("should report the consequence, never a fault in the project", () => {
+    const output = renderReport(WITH_LOOP, OPTIONS);
+    const line = output.split("\n").find((text) => text.includes("redirects to itself")) ?? "";
+    expect(line).not.toMatch(/should|must|invalid|wrong|fix|error/i);
+  });
+});

@@ -411,6 +411,43 @@ describe("contradicted constraints", () => {
     expect(result.entries[0]?.constraints).toBeUndefined();
   });
 
+  it("should explain each kind an entry carries, not only the first", () => {
+    const REDIRECTS = "config/next-config-js/redirects";
+    const redirects: PredicateSet = { ...used, id: REDIRECTS };
+    const result = classify(
+      buildCatalog(surfaceOf([REDIRECTS]), [redirects]),
+      contextWith(),
+      "default",
+      EMPTY_LEDGER,
+      undefined,
+      {
+        checked: 2,
+        withoutEntry: 0,
+        unread: [],
+        findings: [
+          {
+            kind: "intercepted-route" as const,
+            entry: REDIRECTS,
+            option: "redirects",
+            routes: [{ pattern: "/Cuenta", serves: `${ROOT}/app/cuenta/page.tsx` }],
+            source: `${ROOT}/next.config.ts`,
+            unread: 0,
+          },
+          {
+            kind: "redirect-loop" as const,
+            entry: REDIRECTS,
+            option: "redirects",
+            rules: [{ source: "/Cuenta", destination: "/cuenta" }],
+            source: `${ROOT}/next.config.ts`,
+          },
+        ],
+      },
+    );
+    const note = result.entries[0]?.constraints?.note ?? "";
+    expect(note).toContain("the files answering at them are not reached");
+    expect(note).toContain("a path they match again");
+  });
+
   it("should state what was checked even when nothing is contradicted", () => {
     const result = classify(catalogue(), contextWith(), "default", EMPTY_LEDGER, undefined, {
       checked: 1,

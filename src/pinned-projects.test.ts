@@ -73,6 +73,16 @@ describe("the releases the pinned public projects represent", () => {
     expect(SUPPORTED_MINORS.filter((minor) => !held.has(minor))).toEqual([]);
   });
 
+  // A verdict is dated by the release its page was read in, so on the latest stable minor none may
+  // be older: one that is was carried forward without its page being read again.
+  const latest = SUPPORTED_MINORS[SUPPORTED_MINORS.length - 1];
+  eachFixture(PUBLIC_FIXTURES.filter((fixture) => minorOf(fixture.next) === latest))(
+    "should report no verdict read against an older release on $fixture.name",
+    ({ fixture }) => {
+      expect(okAnalysis(fixture).result.verdictsAgainstAnOlderRelease).toBe(0);
+    },
+  );
+
   eachFixture(PUBLIC_FIXTURES)(
     "should have installed the release recorded for $fixture.name",
     ({ fixture }) => {

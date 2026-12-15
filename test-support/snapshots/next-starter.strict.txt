@@ -1,0 +1,193 @@
+next 16.4.6, preset strict
+constraints checked 13, contradicted 0
+
+used components/font (1)
+not-evaluated components/form
+used components/image (1)
+used components/link (1)
+not-evaluated components/script
+not-evaluated config/eslint
+not-evaluated config/next-config-js/adapterPath
+not-evaluated config/next-config-js/agentFeedback
+not-evaluated config/next-config-js/agentRules
+not-evaluated config/next-config-js/agentUpgrade
+used config/next-config-js/allowedDevOrigins (1)
+not-applicable config/next-config-js/appDir
+not-evaluated config/next-config-js/assetPrefix
+not-evaluated config/next-config-js/authInterrupts
+not-evaluated config/next-config-js/basePath
+used config/next-config-js/cacheComponents (1)
+not-evaluated config/next-config-js/cacheHandlers
+not-evaluated config/next-config-js/cacheLife
+not-evaluated config/next-config-js/cacheMaxMemorySize
+not-evaluated config/next-config-js/compress
+not-evaluated config/next-config-js/crossOrigin
+not-evaluated config/next-config-js/cssChunking
+not-evaluated config/next-config-js/deploymentId
+not-evaluated config/next-config-js/devIndicators
+not-evaluated config/next-config-js/distDir
+not-evaluated config/next-config-js/enablePrerenderSourceMaps
+not-applicable config/next-config-js/env
+not-evaluated config/next-config-js/expireTime
+not-applicable config/next-config-js/exportPathMap
+not-evaluated config/next-config-js/exposeTestingApiInProductionBuild
+not-evaluated config/next-config-js/generateBuildId
+not-evaluated config/next-config-js/generateEtags
+not-evaluated config/next-config-js/headers
+not-evaluated config/next-config-js/htmlLimitedBots
+not-evaluated config/next-config-js/httpAgentOptions
+used config/next-config-js/images (1)
+not-evaluated config/next-config-js/incrementalCacheHandlerPath
+would-apply config/next-config-js/inlineCss
+  next.config.ts
+not-evaluated config/next-config-js/instrumentationClientInject
+not-evaluated config/next-config-js/logging
+not-evaluated config/next-config-js/mdxRs
+not-evaluated config/next-config-js/onDemandEntries
+would-apply config/next-config-js/optimizePackageImports
+  src/app/[locale]/layout.tsx
+  src/app/[locale]/page.tsx
+  src/app/api/stripe/webhook/route.ts
+  src/components/auth-controls.tsx
+  src/components/lang-switcher.tsx
+  src/i18n/routing.ts
+  src/lib/auth.ts
+  src/lib/schema.ts
+not-evaluated config/next-config-js/output
+not-evaluated config/next-config-js/outputHashSalt
+not-evaluated config/next-config-js/pageExtensions
+not-evaluated config/next-config-js/partialPrefetching
+not-evaluated config/next-config-js/poweredByHeader
+not-evaluated config/next-config-js/prefetchInlining
+not-evaluated config/next-config-js/productionBrowserSourceMaps
+not-evaluated config/next-config-js/proxyClientMaxBodySize
+not-evaluated config/next-config-js/reactCompiler
+not-evaluated config/next-config-js/reactMaxHeadersLength
+not-evaluated config/next-config-js/reactStrictMode
+not-evaluated config/next-config-js/redirects
+not-evaluated config/next-config-js/rewrites
+not-evaluated config/next-config-js/sassOptions
+not-evaluated config/next-config-js/serverActions
+not-evaluated config/next-config-js/serverComponentsHmrCache
+not-evaluated config/next-config-js/serverExternalPackages
+not-evaluated config/next-config-js/skipProxyUrlNormalize
+not-evaluated config/next-config-js/skipTrailingSlashRedirect
+not-evaluated config/next-config-js/staleTimes
+not-evaluated config/next-config-js/staticGeneration
+not-evaluated config/next-config-js/supportsImmutableAssets
+not-evaluated config/next-config-js/taint
+not-evaluated config/next-config-js/trailingSlash
+not-evaluated config/next-config-js/transpilePackages
+not-evaluated config/next-config-js/turbopack
+would-apply config/next-config-js/turbopackChunking
+  next.config.ts
+not-evaluated config/next-config-js/turbopackFileSystemCache
+not-evaluated config/next-config-js/turbopackGc
+not-evaluated config/next-config-js/turbopackIgnoreIssue
+not-evaluated config/next-config-js/turbopackLazyDynamicImports
+not-evaluated config/next-config-js/turbopackLazyDynamicImportsSSR
+not-evaluated config/next-config-js/turbopackLocalPostcssConfig
+would-apply config/next-config-js/turbopackMemoryEviction
+  next.config.ts
+not-evaluated config/next-config-js/turbopackPluginRuntimeStrategy
+not-evaluated config/next-config-js/turbopackRustReactCompiler
+would-apply config/next-config-js/typedRoutes
+  src/app/[locale]/page.tsx
+not-evaluated config/next-config-js/typescript
+not-evaluated config/next-config-js/urlImports
+not-evaluated config/next-config-js/useLightningcss
+not-evaluated config/next-config-js/useOffline
+not-evaluated config/next-config-js/useTypeScriptCli
+not-evaluated config/next-config-js/webVitalsAttribution
+not-evaluated config/next-config-js/webpack
+used config/typescript (1)
+used directives/use-cache (2)
+not-evaluated directives/use-cache-private
+not-evaluated directives/use-cache-remote
+used directives/use-client (4)
+used directives/use-server (1)
+not-evaluated file-conventions/default
+used file-conventions/dynamic-routes (2)
+not-evaluated file-conventions/error
+not-evaluated file-conventions/forbidden
+not-evaluated file-conventions/instrumentation
+not-evaluated file-conventions/instrumentation-client
+not-evaluated file-conventions/intercepting-routes
+used file-conventions/layout (1)
+not-evaluated file-conventions/loading
+not-applicable file-conventions/mdx-components
+not-evaluated file-conventions/metadata/app-icons
+not-evaluated file-conventions/metadata/manifest
+would-apply file-conventions/metadata/opengraph-image
+  src/app/[locale]/layout.tsx
+used file-conventions/metadata/robots (1)
+used file-conventions/metadata/sitemap (1)
+not-evaluated file-conventions/middleware
+not-evaluated file-conventions/not-found
+used file-conventions/page (1)
+not-evaluated file-conventions/parallel-routes
+used file-conventions/proxy (1)
+used file-conventions/public-folder (1)
+used file-conventions/route (2)
+not-evaluated file-conventions/route-groups
+not-applicable file-conventions/route-segment-config/dynamicParams
+not-evaluated file-conventions/route-segment-config/ensureStatic
+not-evaluated file-conventions/route-segment-config/instant
+not-evaluated file-conventions/route-segment-config/maxDuration
+not-evaluated file-conventions/route-segment-config/preferredRegion
+not-evaluated file-conventions/route-segment-config/prefetch
+not-evaluated file-conventions/route-segment-config/runtime
+used file-conventions/src-folder (1)
+not-evaluated file-conventions/template
+not-evaluated file-conventions/unauthorized
+not-evaluated functions/after
+used functions/cacheLife (2)
+would-apply functions/cacheTag
+  src/app/[locale]/page.tsx
+  src/app/sitemap.ts
+not-evaluated functions/catchError
+not-evaluated functions/connection
+not-evaluated functions/cookies
+not-evaluated functions/draft-mode
+not-evaluated functions/fetch
+not-evaluated functions/forbidden
+not-evaluated functions/generate-image-metadata
+not-evaluated functions/generate-metadata
+would-apply functions/generate-sitemaps
+  src/app/sitemap.ts
+used functions/generate-static-params (1)
+  also would apply
+    src/app/[locale]/page.tsx
+not-evaluated functions/generate-viewport
+not-evaluated functions/headers
+not-evaluated functions/image-response
+not-evaluated functions/io
+not-evaluated functions/navigation
+used functions/next-request (1)
+used functions/next-response (1)
+used functions/next-root-params (1)
+used functions/not-found (1)
+not-evaluated functions/permanentRedirect
+not-evaluated functions/prefetch
+not-evaluated functions/redirect
+not-evaluated functions/refresh
+not-evaluated functions/revalidatePath
+would-apply functions/revalidateTag
+  src/actions/create-checkout-session.ts
+not-evaluated functions/unauthorized
+not-evaluated functions/unstable_cache
+not-applicable functions/unstable_noStore
+not-evaluated functions/unstable_rethrow
+not-evaluated functions/updateTag
+not-evaluated functions/use-link-status
+not-evaluated functions/use-offline
+not-evaluated functions/use-params
+not-evaluated functions/use-pathname
+not-evaluated functions/use-report-web-vitals
+would-apply functions/use-router
+  src/components/stripe-button.tsx
+not-evaluated functions/use-search-params
+not-evaluated functions/use-selected-layout-segment
+not-evaluated functions/use-selected-layout-segments
+not-evaluated functions/use-server-inserted-html
+not-evaluated functions/userAgent

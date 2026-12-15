@@ -107,26 +107,38 @@ function segmentReopening(id: string, symbol: string): ReopenedFrom {
 }
 
 /**
- * Segment options the documentation states are unavailable under a configuration flag. The page
- * says it outright: *`dynamicParams` is not available when Cache Components is enabled*.
+ * Segment options a configuration flag rules out, each with the note that says why.
  *
- * This is why the obvious heuristic for it was not built. A route exporting
+ * `dynamicParams`: the page says it outright, *`dynamicParams` is not available when Cache
+ * Components is enabled*. This is why the obvious heuristic for it was not built. A route exporting
  * `generateStaticParams` without `dynamicParams` looks like a suggestion, and fired on 1 and 3
  * routes of the two fixtures — both of which enable the flag, so all four were routes that cannot
  * set the option. The fixture where it is available has none.
+ *
+ * `runtime`: `next build` stops on the export under the flag on every supported release, whatever
+ * it pins. Its restatement would otherwise suggest pinning a runtime on a project whose build that
+ * breaks. The note states the build's behaviour rather than the page's, because up to 16.3 the
+ * page names only `'edge'`.
  */
-const REMOVED_BY_FLAG: Readonly<Record<string, string>> = {
-  dynamicParams: "cacheComponents",
+type FlagDismissal = { readonly flag: string; readonly note: string };
+
+const REMOVED_BY_FLAG: Readonly<Record<string, FlagDismissal>> = {
+  dynamicParams: {
+    flag: "cacheComponents",
+    note: "its documentation states it is unavailable under cacheComponents",
+  },
+  runtime: {
+    flag: "cacheComponents",
+    note: "next build stops on a runtime export under cacheComponents, whatever it pins",
+  },
 };
 
-function removedByFlag(flag: string): Predicate {
+function removedByFlag({ flag, note }: FlagDismissal): Predicate {
   return (context): Verdict => {
     if (!context.isFlagEnabled(flag)) return NO_MATCH;
     const configPath = context.project.config?.path;
     // The flag is only known enabled because the configuration was read, so this is present.
-    return configPath === undefined
-      ? NO_MATCH
-      : match([configPath], `its documentation states it is unavailable under ${flag}`);
+    return configPath === undefined ? NO_MATCH : match([configPath], note);
   };
 }
 

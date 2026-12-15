@@ -767,8 +767,28 @@ describe("a segment option a config flag removes", () => {
     expect(verdictFor(surface(ID), context).matched).toBe(true);
   });
 
+  it("should rule out runtime under the same flag, with a note of its own", () => {
+    const id = `${RSC}/runtime`;
+    const on = withFlag(project({ "app/page.tsx": PAGE }), true);
+    const verdict = setFor(surface(id)).notApplicable?.(on, surface(id));
+    expect(verdict?.matched).toBe(true);
+    expect(verdict?.note).toBe(
+      "next build stops on a runtime export under cacheComponents, whatever it pins",
+    );
+    const off = withFlag(project({ "app/page.tsx": PAGE }), false);
+    expect(setFor(surface(id)).notApplicable?.(off, surface(id)).matched).toBe(false);
+  });
+
+  it("should still detect a runtime a project pins under the flag", () => {
+    const context = withFlag(
+      project({ "app/page.tsx": `export const runtime = 'nodejs';\n${PAGE}` }),
+      true,
+    );
+    expect(verdictFor(surface(`${RSC}/runtime`), context).matched).toBe(true);
+  });
+
   it("should leave the rest of the family alone", () => {
-    for (const option of ["runtime", "maxDuration", "prefetch"]) {
+    for (const option of ["maxDuration", "prefetch"]) {
       expect(setFor(surface(`${RSC}/${option}`)).notApplicable).toBeUndefined();
     }
   });

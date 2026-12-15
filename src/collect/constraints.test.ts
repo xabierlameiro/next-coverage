@@ -1936,6 +1936,29 @@ describe("segments still exporting what the configuration removed", () => {
     }
   });
 
+  it("should name a runtime export under the option, whatever it pins", () => {
+    // Measured, not read: the build refuses either value on every supported release, though the
+    // pages name only 'edge' up to 16.3.
+    for (const value of ["nodejs", "edge"]) {
+      const { config, tree, sources } = projectWith(ON, {
+        "app/page.tsx": `export const runtime = '${value}';\n${PAGE}`,
+      });
+      const { findings, checked } = buildSegmentConfigRemoved(config, tree, sources);
+      expect(checked).toBe(1);
+      expect(findings[0]?.segments.map((segment) => segment.exported)).toEqual(["runtime"]);
+      expect(findings[0]?.segments[0]?.file).toMatch(/page\.tsx$/);
+    }
+  });
+
+  it("should leave a runtime export alone where the option is off", () => {
+    const { config, tree, sources } = projectWith(OFF, {
+      "app/page.tsx": `export const runtime = 'edge';\n${PAGE}`,
+    });
+    const { findings, checked } = buildSegmentConfigRemoved(config, tree, sources);
+    expect(checked).toBe(1);
+    expect(findings).toEqual([]);
+  });
+
   it("should count the check where the option is on and no segment exports one", () => {
     const { config, tree, sources } = projectWith(ON, { "app/page.tsx": PAGE });
     const { findings, checked } = buildSegmentConfigRemoved(config, tree, sources);

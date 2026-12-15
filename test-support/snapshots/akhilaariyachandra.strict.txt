@@ -136,7 +136,7 @@ used file-conventions/route-segment-config/instant (1)
 not-evaluated file-conventions/route-segment-config/maxDuration
 not-evaluated file-conventions/route-segment-config/preferredRegion
 not-evaluated file-conventions/route-segment-config/prefetch
-not-evaluated file-conventions/route-segment-config/runtime
+not-applicable file-conventions/route-segment-config/runtime
 not-applicable file-conventions/src-folder
 not-evaluated file-conventions/template
 not-evaluated file-conventions/unauthorized

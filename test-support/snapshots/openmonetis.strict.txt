@@ -245,8 +245,7 @@ would-apply file-conventions/route-segment-config/maxDuration
   src/app/layout.tsx
 not-evaluated file-conventions/route-segment-config/preferredRegion
 not-evaluated file-conventions/route-segment-config/prefetch
-would-apply file-conventions/route-segment-config/runtime
-  src/app/layout.tsx
+not-applicable file-conventions/route-segment-config/runtime
 used file-conventions/src-folder (1)
 not-evaluated file-conventions/template
 not-evaluated file-conventions/unauthorized

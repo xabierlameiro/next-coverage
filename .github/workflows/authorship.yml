@@ -1,0 +1,41 @@
+name: Authorship
+
+# Every commit on a pull request is written by a person. A commit authored or committed as an
+# assistant, or carrying its co-author trailer or footer, lists the assistant as a contributor once
+# squash-merge folds that author into the commit on main.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  check-authorship:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # The SHAs arrive via the environment, never interpolated into the script.
+      - name: Reject assistant authors, co-author trailers and footers
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          found=0
+          for sha in $(git rev-list "$BASE_SHA..$HEAD_SHA"); do
+            people=$(git log -1 --format='%an <%ae>%n%cn <%ce>' "$sha")
+            message=$(git log -1 --format='%B' "$sha")
+            if printf '%s\n' "$people" | grep -qiE '@anthropic\.com>' \
+              || printf '%s\n' "$message" | grep -qiE '^co-authored-by:.*@anthropic\.com>|generated (by|with) \[claude code\]'; then
+              echo "::error::$(git log -1 --format='%h %s' "$sha") names an assistant as its author or co-author."
+              found=1
+            fi
+          done
+          if [ "$found" -ne 0 ]; then
+            echo "Set user.name and user.email to your own, drop the Co-authored-by trailer and footer,"
+            echo "and push the branch again."
+            exit 1
+          fi

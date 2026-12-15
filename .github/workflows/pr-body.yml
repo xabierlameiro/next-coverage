@@ -1,0 +1,50 @@
+name: PR body
+
+# Removes the footer an assistant appends to a pull request body. On demand it sweeps every pull
+# request, open or closed.
+#
+# pull_request_target so the token can edit the body on any pull request. Nothing from the pull
+# request is checked out or run: the body is read through the API and only rewritten.
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+  workflow_dispatch:
+
+permissions:
+  pull-requests: write
+
+jobs:
+  strip-footer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove the footer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -n "$NUMBER" ]; then
+            numbers="$NUMBER"
+          else
+            numbers=$(gh api --paginate "repos/$REPO/pulls?state=all&per_page=100" --jq '.[].number')
+          fi
+          for n in $numbers; do
+            gh api "repos/$REPO/pulls/$n" --jq '.body // ""' > body.md
+            if python3 - body.md <<'PY'
+          import re, sys
+          path = sys.argv[1]
+          body = open(path).read()
+          footer = re.compile(
+              r"\s*(?:^-{3,}\s*$\s*)?^.*(?:Generated (?:by|with) \[Claude Code\]|claude\.ai/code/session_).*$\s*",
+              re.MULTILINE,
+          )
+          cleaned = footer.sub("\n", body).strip() + "\n"
+          if cleaned.strip() == body.strip():
+              sys.exit(1)
+          open(path, "w").write(cleaned)
+          PY
+            then
+              gh api -X PATCH "repos/$REPO/pulls/$n" -F body=@body.md --silent
+              echo "Removed the footer from #$n"
+            fi
+          done

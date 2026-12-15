@@ -7,6 +7,7 @@ import {
   readFlagList,
   readFlagPresence,
   readRedirectRules,
+  readRewriteRules,
   readRuleSources,
 } from "./config.js";
 import { proxyFiles } from "./conventions.js";
@@ -1151,6 +1152,29 @@ function partlyRead(option: string, skipped: number): readonly UnreadReading[] {
   ];
 }
 
+/**
+ * The sources of an option's rules that are applied before the filesystem is checked, and how many
+ * rules that could be among them were not read.
+ *
+ * Every redirect is. A rewrite is only in `beforeFiles`: `afterFiles`, which a returned list is,
+ * runs once pages and route handlers have been checked, and `fallback` after dynamic routes too,
+ * so on 16.2.6 and 16.5.1 a rule there for a served path never reaches it. An unread return whose
+ * phase is not known could be `beforeFiles`, and is counted.
+ */
+function sourcesBeforeFiles(
+  config: NextConfigSource,
+  option: string,
+): Resolved<{ readonly values: readonly string[]; readonly skipped: number }> {
+  if (option !== "rewrites") return readRuleSources(config, option);
+  const rules = readRewriteRules(config);
+  if (rules.status !== "resolved") return rules;
+  return resolved({
+    values: rules.value.rules.filter((rule) => rule.phase === "beforeFiles").map((r) => r.source),
+    skipped: rules.value.skipped.filter((phase) => phase === "beforeFiles" || phase === "unknown")
+      .length,
+  });
+}
+
 /** The flag the matcher reads to decide whether a rule's `source` is compared with case. */
 const CASE_SENSITIVE_ROUTES = "experimental.caseSensitiveRoutes";
 
@@ -1186,7 +1210,7 @@ export function buildRouteInterceptions(
   let checked = 0;
 
   for (const { option, entry } of INTERCEPTING_OPTIONS) {
-    const declared = readRuleSources(config, option);
+    const declared = sourcesBeforeFiles(config, option);
     // An option written in a shape the reader cannot enter was not checked. Counting it would
     // report a check that never happened, which is the rule the other constraints follow. The
     // reason it gave travels with it, so the check that did not run says so instead of thinning

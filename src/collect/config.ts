@@ -1261,6 +1261,15 @@ const REWRITE_PHASES = ["beforeFiles", "afterFiles", "fallback"] as const;
 const PHASED_OPTIONS: ReadonlySet<string> = new Set(["rewrites"]);
 
 /**
+ * Where a rule list sits in the value an option returns: under one of the documented phase keys,
+ * or returned as the list itself, which `rewrites` applies as `afterFiles`.
+ */
+export type RulePhase = (typeof REWRITE_PHASES)[number] | "list";
+
+/** The phase of an unread return, which may be any phase when the value itself is not read. */
+export type UnreadPhase = RulePhase | "unknown";
+
+/**
  * How deep a list may spread other lists before the walk gives up. Bounded like every other walk
  * here, and generously: the spreads observed are one level, of names bound beside the option.
  */
@@ -1335,12 +1344,12 @@ function returnedArrays(
   body: ts.ConciseBody,
   phased: boolean,
 ): {
-  arrays: ts.ArrayLiteralExpression[];
-  opaqueReturns: number;
+  arrays: { array: ts.ArrayLiteralExpression; phase: RulePhase }[];
+  opaqueReturns: UnreadPhase[];
   scopes: readonly (readonly ts.Statement[])[];
 } {
-  const arrays: ts.ArrayLiteralExpression[] = [];
-  let opaqueReturns = 0;
+  const arrays: { array: ts.ArrayLiteralExpression; phase: RulePhase }[] = [];
+  const opaqueReturns: UnreadPhase[] = [];
   // The names the option's own body declares. A name bound here shadows a module-level one, so it
   // is consulted first: `async headers() { const headers = await load(); return headers; }` beside
   // a module-level `const headers = [...]` returns the local value, and reading the module's array
@@ -1350,10 +1359,12 @@ function returnedArrays(
     localStatements,
     body.getSourceFile().statements,
   ];
-  const take = (expression: ts.Expression): void => {
+  // `phase` is the key a list was found under; none means the returned value itself, which is
+  // the only place the phased form is read.
+  const take = (expression: ts.Expression, phase?: RulePhase): void => {
     const value = unwrapReturnedValue(expression);
     if (ts.isArrayLiteralExpression(value)) {
-      arrays.push(value);
+      arrays.push({ array: value, phase: phase ?? "list" });
       return;
     }
     // A rule list a project turns on by environment is written as a conditional returning the
@@ -1361,8 +1372,8 @@ function returnedArrays(
     // Storybook proxy that way. Both sides are the option's own value, so both are read; reading
     // neither made a file that states its rules literally report as stating nothing.
     if (ts.isConditionalExpression(value)) {
-      take(value.whenTrue);
-      take(value.whenFalse);
+      take(value.whenTrue, phase);
+      take(value.whenFalse, phase);
       return;
     }
     // The phased form, which `rewrites` documents beside the plain list. `mdugue/manuel-dugue`
@@ -1370,10 +1381,10 @@ function returnedArrays(
     // could not take a list from — a fully literal configuration reported as unreadable. Each
     // documented phase is taken as its own list; a key the page does not document is not one, and
     // an object carrying none of them is opaque, as it was before.
-    if (phased && ts.isObjectLiteralExpression(value)) {
+    if (phased && phase === undefined && ts.isObjectLiteralExpression(value)) {
       let found = false;
-      for (const phase of REWRITE_PHASES) {
-        const held = propertyNamed(value, phase);
+      for (const key of REWRITE_PHASES) {
+        const held = propertyNamed(value, key);
         if (held === undefined) continue;
         // A phase carrying the key counts as the phased form whether or not its value can be read.
         // Counting it only when readable would let an object whose one phase is opaque fall through
@@ -1384,10 +1395,10 @@ function returnedArrays(
         // would otherwise return from this branch and the unread rules would leave no trace, which
         // reports an option read in part as an option read in full.
         if (held === "opaque" || held === "maybeSpread") {
-          opaqueReturns += 1;
+          opaqueReturns.push(key);
           continue;
         }
-        take(held);
+        take(held, key);
       }
       if (found) return;
     }
@@ -1395,11 +1406,11 @@ function returnedArrays(
     if (ts.isIdentifier(value)) {
       const held = arrayHeldBy(value, scopes);
       if (held !== undefined) {
-        arrays.push(held);
+        arrays.push({ array: held, phase: phase ?? "list" });
         return;
       }
     }
-    opaqueReturns += 1;
+    opaqueReturns.push(phase ?? "unknown");
   };
   // A concise arrow body is the returned expression itself.
   if (!ts.isBlock(body)) {
@@ -1430,7 +1441,28 @@ export function readRuleSources(
 ): Resolved<ConfigList> {
   const rules = readRules(source, option, (rule) => stringProperty(rule, "source"));
   if (rules.status === "unresolved") return rules;
-  return resolved({ values: rules.value.rules, skipped: rules.value.skipped, branched: false });
+  return resolved({
+    values: rules.value.rules,
+    skipped: rules.value.skipped.length,
+    branched: false,
+  });
+}
+
+/** A rewrite's `source`, with the phase it is applied in. */
+export type RewriteRule = { readonly source: string; readonly phase: RulePhase };
+
+/**
+ * The rules `rewrites` declares, each with the phase it sits in. The phase decides what a rule can
+ * reach: only `beforeFiles` runs before the filesystem is checked, so only a rule there is applied
+ * to a path a page or route handler serves.
+ */
+export function readRewriteRules(
+  source: NextConfigSource | undefined,
+): Resolved<{ readonly rules: readonly RewriteRule[]; readonly skipped: readonly UnreadPhase[] }> {
+  return readRules(source, "rewrites", (rule, phase) => {
+    const from = stringProperty(rule, "source");
+    return from === undefined ? undefined : { source: from, phase };
+  });
 }
 
 /** A redirect as its rule writes it, where both of its paths are literals. */
@@ -1449,7 +1481,7 @@ export type RedirectRule = {
 export function readRedirectRules(
   source: NextConfigSource | undefined,
 ): Resolved<{ readonly rules: readonly RedirectRule[]; readonly skipped: number }> {
-  return readRules(source, "redirects", (rule) => {
+  const rules = readRules(source, "redirects", (rule) => {
     const from = stringProperty(rule, "source");
     const to = stringProperty(rule, "destination");
     if (from === undefined || to === undefined) return undefined;
@@ -1464,6 +1496,8 @@ export function readRedirectRules(
       conditional: has !== undefined || missing !== undefined,
     };
   });
+  if (rules.status === "unresolved") return rules;
+  return resolved({ rules: rules.value.rules, skipped: rules.value.skipped.length });
 }
 
 /** A property of a rule written as a string literal, or nothing where it is not one. */
@@ -1478,14 +1512,14 @@ function stringProperty(rule: ts.ObjectLiteralExpression, name: string): string 
 
 /**
  * The rules a routing option declares, each read by `read`, which answers nothing for a rule it
- * cannot read. Such a rule is counted, never dropped.
+ * cannot read. Such a rule is counted, never dropped, under the phase it was found in.
  */
 function readRules<T>(
   source: NextConfigSource | undefined,
   option: string,
-  read: (rule: ts.ObjectLiteralExpression) => T | undefined,
-): Resolved<{ readonly rules: readonly T[]; readonly skipped: number }> {
-  if (!source) return resolved({ rules: [], skipped: 0 });
+  read: (rule: ts.ObjectLiteralExpression, phase: RulePhase) => T | undefined,
+): Resolved<{ readonly rules: readonly T[]; readonly skipped: readonly UnreadPhase[] }> {
+  if (!source) return resolved({ rules: [], skipped: [] });
   // The configuration as a whole did not resolve, so this says nothing about how the option was
   // written. Naming the option anyway is what keeps the answer attributable: a caller asking about
   // two options gets the same underlying reason twice, and without the name the two are one
@@ -1503,7 +1537,7 @@ function readRules<T>(
   // the same question of a spread that every other reading of the configuration asks.
   if (body === undefined) {
     const found = propertyNamed(source.object.value, option, source.importedObjects);
-    if (found === undefined) return resolved({ rules: [], skipped: 0 });
+    if (found === undefined) return resolved({ rules: [], skipped: [] });
     return found === "maybeSpread"
       ? unresolved(`'${option}' may come from a spread`)
       : unresolved(`'${option}' is not written as a function this can read`);
@@ -1517,12 +1551,12 @@ function readRules<T>(
   }
 
   const rules: T[] = [];
-  let skipped = opaqueReturns;
-  for (const array of arrays) {
+  const skipped: UnreadPhase[] = [...opaqueReturns];
+  for (const { array, phase } of arrays) {
     for (const element of spreadElements(array, scopes)) {
       const rule = unwrapTypeSyntax(element);
-      const value = ts.isObjectLiteralExpression(rule) ? read(rule) : undefined;
-      if (value === undefined) skipped += 1;
+      const value = ts.isObjectLiteralExpression(rule) ? read(rule, phase) : undefined;
+      if (value === undefined) skipped.push(phase);
       else rules.push(value);
     }
   }

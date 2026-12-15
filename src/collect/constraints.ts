@@ -927,7 +927,16 @@ export const REMOVED_BY_CACHE_COMPONENTS: readonly string[] = [
 ];
 
 /**
- * Segments still exporting a route segment config the configuration removed.
+ * Route segment configs the build refuses under `cacheComponents` that the table above does not
+ * list. Measured rather than read: `next build` stops on a `runtime` export under the flag on
+ * 16.2.6, 16.3.0, 16.4.6 and 16.5.1, whatever it pins, and the same app builds without it. The
+ * pages say so only from 16.4, as *remove any `runtime` export*; up to 16.3 they name `'edge'`
+ * alone, which is why this is not parsed out of them either.
+ */
+export const REFUSED_UNDER_CACHE_COMPONENTS: readonly string[] = ["runtime"];
+
+/**
+ * Segments still exporting a route segment config the configuration removed or does not accept.
  *
  * The export is the whole reading: the documentation says a segment that *exports* one of these
  * errors, whatever it assigns. That is also what keeps `revalidate` and `dynamicParams` in scope,
@@ -968,7 +977,7 @@ export function buildSegmentConfigRemoved(
     for (const convention of node.conventions) {
       if (convention.skippedForFlag !== undefined) continue;
       const exported = sources.byPath.get(convention.file)?.exportedNames ?? [];
-      for (const name of REMOVED_BY_CACHE_COMPONENTS) {
+      for (const name of [...REMOVED_BY_CACHE_COMPONENTS, ...REFUSED_UNDER_CACHE_COMPONENTS]) {
         if (exported.includes(name)) segments.push({ file: convention.file, exported: name });
       }
     }
@@ -983,7 +992,7 @@ export function buildSegmentConfigRemoved(
         option: "cacheComponents",
         segments,
         consequence:
-          "next build stops on each of them, because the option removes that segment config",
+          "next build stops on each of them, because the option does not accept that segment config",
         source: config.path,
       },
     ],

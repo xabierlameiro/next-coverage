@@ -879,10 +879,12 @@ describe("a path the configuration routes away from", () => {
       { "app/vieja/page.tsx": "export default () => null;" },
     );
     const { findings, unread } = buildRouteInterceptions(config, tree);
-    expect(findings).toHaveLength(1);
-    expect(findings[0]?.routes.map((route) => route.pattern)).toEqual(["/vieja"]);
-    expect(findings[0]?.unread).toBe(0);
-    expect(unread).toEqual([]);
+    // The unread rules leave the check whole, but their destinations may land on /vieja, so
+    // the page is not said to go unreached.
+    expect(findings).toEqual([]);
+    expect(unread.map((reading) => reading.reason)).toEqual([
+      "'rewrites' was not compared for /vieja against /vieja, because a rewrite not read may have it as its destination",
+    ]);
   });
 
   it("should count an unread return whose phase it cannot tell", () => {
@@ -895,9 +897,12 @@ describe("a path the configuration routes away from", () => {
       ].join("\n"),
       { "app/vieja/page.tsx": "export default () => null;" },
     );
-    const { findings } = buildRouteInterceptions(config, tree);
-    expect(findings).toHaveLength(1);
-    expect(findings[0]?.unread).toBe(1);
+    const { findings, unread } = buildRouteInterceptions(config, tree);
+    expect(findings).toEqual([]);
+    expect(unread.map((reading) => reading.reason)).toEqual([
+      "'rewrites' was not compared for /vieja against /vieja, because a rewrite not read may have it as its destination",
+      "'rewrites' holds 1 entry that is not a literal and was not checked",
+    ]);
   });
 
   it.each([
@@ -984,9 +989,64 @@ describe("a path the configuration routes away from", () => {
       ].join("\n"),
       { "app/vieja/page.tsx": "export default () => null;" },
     );
+    const { findings, unread } = buildRouteInterceptions(config, tree);
+    expect(findings).toEqual([]);
+    expect(unread.map((reading) => reading.reason)).toEqual([
+      "'rewrites' was not compared for /vieja against /vieja, because a rewrite not read may have it as its destination",
+      "'rewrites' holds 1 entry that is not a literal and was not checked",
+    ]);
+  });
+
+  it("should count an unread redirect beside a finding when every rewrite is read", () => {
+    const { config, tree } = projectWith(
+      [
+        "const known = [{ source: '/vieja', destination: '/nueva', permanent: true }];",
+        "export default { redirects: async () => [...known, ...buildTheRest()] };",
+      ].join("\n"),
+      { "app/vieja/page.tsx": "export default () => null;" },
+    );
     const { findings } = buildRouteInterceptions(config, tree);
     expect(findings).toHaveLength(1);
     expect(findings[0]?.unread).toBe(1);
+  });
+
+  it.each([
+    ["afterFiles", "afterFiles: [{ source: '/otra', destination: '/vieja' }]"],
+    ["fallback", "fallback: [{ source: '/otra', destination: '/vieja?x=1' }]"],
+    ["beforeFiles", "beforeFiles: [{ source: '/otra', destination: '/:p' }]"],
+  ])("should not call a page unreached that a %s destination lands on", (_, phase) => {
+    // On next start 16.5.1 /otra rendered the page a redirect had taken /vieja from, in each
+    // phase.
+    const { config, tree } = projectWith(
+      [
+        "export default {",
+        "  redirects: async () => [{ source: '/vieja', destination: '/x', permanent: false }],",
+        `  rewrites: async () => ({ ${phase} }),`,
+        "};",
+      ].join("\n"),
+      { "app/vieja/page.tsx": "export default () => null;" },
+    );
+    const { findings, unread } = buildRouteInterceptions(config, tree);
+    expect(findings).toEqual([]);
+    expect(unread).toEqual([]);
+  });
+
+  it("should name a literal interception it did not compare where a proxy can reach the page", () => {
+    const { config, tree, root } = projectWith(
+      "export default { redirects: async () => [{ source: '/vieja', destination: '/x', permanent: false }] };",
+      {
+        "app/vieja/page.tsx": "export default () => null;",
+        "middleware.ts": "export function middleware() {}",
+      },
+    );
+    const { findings, unread } = buildRouteInterceptions(config, tree, {
+      root,
+      pageExtensions: resolved(DEFAULT_PAGE_EXTENSIONS),
+    });
+    expect(findings).toEqual([]);
+    expect(unread.map((reading) => reading.reason)).toEqual([
+      "'redirects' was not compared for /vieja against /vieja, because a proxy can rewrite a request to it",
+    ]);
   });
 
   it("should follow an option naming a function declared in the same file", () => {

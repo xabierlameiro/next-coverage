@@ -6,6 +6,21 @@ entry from the Conventional Commits merged to `main`. The project follows
 the JSON contract. `schemaVersion` in the JSON output moves whenever its shape does, and the entry
 says so.
 
+## [0.3.0](https://github.com/xabierlameiro/next-coverage/compare/v0.2.0...v0.3.0) (2026-12-15)
+
+
+### Features
+
+* report a redirect whose destination its own source matches ([#44](https://github.com/xabierlameiro/next-coverage/issues/44)) ([d41b9ef](https://github.com/xabierlameiro/next-coverage/commit/d41b9ef7340f07b4fffc2876187bff1074e6481b))
+* support Next.js 16.5 and pin projects on 16.4 and 16.5 ([#38](https://github.com/xabierlameiro/next-coverage/issues/38)) ([e10b6eb](https://github.com/xabierlameiro/next-coverage/commit/e10b6ebc7e7207b93e1bdb3e272f678edce8fddb))
+
+
+### Bug Fixes
+
+* date verdicts against Next.js 16.5.1 ([#41](https://github.com/xabierlameiro/next-coverage/issues/41)) ([ac20a50](https://github.com/xabierlameiro/next-coverage/commit/ac20a50d65658b2ffc2322a4ec6754309cf79f43))
+* match redirect and rewrite sources without regard to case ([#43](https://github.com/xabierlameiro/next-coverage/issues/43)) ([c96d934](https://github.com/xabierlameiro/next-coverage/commit/c96d934767d705bce9244377071a87218fb83a09))
+* rule out the runtime segment config under cacheComponents ([#42](https://github.com/xabierlameiro/next-coverage/issues/42)) ([a170e5f](https://github.com/xabierlameiro/next-coverage/commit/a170e5fa8677ffda0fa13912d71d1e3a4aa72c03))
+
 ## [0.2.0](https://github.com/xabierlameiro/next-coverage/compare/v0.1.2...v0.2.0) (2026-11-23)
 
 

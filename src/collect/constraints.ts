@@ -1269,6 +1269,17 @@ export function buildRouteInterceptions(
       for (const [path, serves] of taken) {
         const route = routeSegments(path);
         if (route === undefined) continue;
+        // A rule with a condition takes only the requests meeting it: on 16.5.1 a redirect with
+        // `has` or `missing`, and a `beforeFiles` rewrite with `has`, left the page answering every
+        // request that did not meet it.
+        if (rule.condition === "conditional") continue;
+        if (rule.condition === "unknown") {
+          unread.push({
+            subject: option,
+            reason: `'${option}' was not compared for ${pattern} against ${path}, because its has or missing may come from a spread`,
+          });
+          continue;
+        }
         if (reach.status === "unknown") {
           unread.push({
             subject: option,

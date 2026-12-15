@@ -44,17 +44,17 @@ function detectUsed(context: PredicateContext, surface: SurfaceEntry): Verdict {
 const NO_SUGGESTION: Readonly<Record<string, NoSuggestion>> = {
   "directives/use-client": {
     kind: "abstained",
-    measuredAgainst: "16.3.0",
+    measuredAgainst: "16.5.1",
     why: "which side of the boundary a module belongs on is a design decision; whether a file shows a documented reason for the side it chose is what the strict preset reads and reports beside this entry",
   },
   "directives/use-server": {
     kind: "abstained",
-    measuredAgainst: "16.3.0",
+    measuredAgainst: "16.5.1",
     why: "which side of the boundary a module belongs on is a design decision, not a finding",
   },
   "directives/use-cache-remote": {
     kind: "abstained",
-    measuredAgainst: "16.3.0",
+    measuredAgainst: "16.5.1",
     why: "whether a cache is shared across deployments is an infrastructure choice, not a property of the code",
   },
 };

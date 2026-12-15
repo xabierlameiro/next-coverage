@@ -889,11 +889,11 @@ describe("a measured candidate is not a backlog", () => {
     }
   });
 
-  it("should name the release a later entry was read against", () => {
+  it("should name the release a later or re-read entry was read against", () => {
     for (const id of ["functions/navigation", "functions/prefetch"]) {
       const reason = predicateFor(id).noSuggestion;
       expect(reason?.kind, id).toBe("abstained");
-      expect(reason?.kind === "abstained" && reason.measuredAgainst, id).toBe("16.4.6");
+      expect(reason?.kind === "abstained" && reason.measuredAgainst, id).toBe("16.5.1");
     }
     const transform = predicateFor("functions/image-optimizer-transform").noSuggestion;
     expect(transform?.kind).toBe("abstained");

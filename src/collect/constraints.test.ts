@@ -719,9 +719,9 @@ describe("a path the configuration routes away from", () => {
     const { config, tree } = projectWith(
       [
         "export default {",
-        "  rewrites: async () =>",
+        "  redirects: async () =>",
         "    PROXY_ENABLED",
-        "      ? [{ source: '/vieja', destination: 'https://example.test/vieja' }]",
+        "      ? [{ source: '/vieja', destination: 'https://example.test/vieja', permanent: false }]",
         "      : [],",
         "};",
       ].join("\n"),
@@ -730,7 +730,7 @@ describe("a path the configuration routes away from", () => {
     const { findings, checked } = buildRouteInterceptions(config, tree);
     expect(checked).toBe(2);
     expect(findings).toHaveLength(1);
-    expect(findings[0]?.option).toBe("rewrites");
+    expect(findings[0]?.option).toBe("redirects");
   });
 
   it("should read the phased form rewrites documents beside the plain list", () => {
@@ -758,9 +758,9 @@ describe("a path the configuration routes away from", () => {
       [
         "export default {",
         "  rewrites: async () => ({",
-        "    beforeFiles: [{ source: '/otra', destination: '/x' }],",
-        "    afterFiles: [{ source: '/vieja', destination: '/nueva' }],",
         "    fallback: [],",
+        "    afterFiles: [{ source: '/otra', destination: '/x' }],",
+        "    beforeFiles: [{ source: '/vieja', destination: '/nueva' }],",
         "  }),",
         "};",
       ].join("\n"),
@@ -845,17 +845,90 @@ describe("a path the configuration routes away from", () => {
       [
         "export default {",
         "  rewrites: async () => ({",
+        "    afterFiles: [{ source: '/otra', destination: '/nueva' }],",
+        "    beforeFiles() { return computed(); },",
+        "  }),",
+        "};",
+      ].join("\n"),
+      { "app/vieja/page.tsx": "export default () => null;" },
+    );
+    const { findings, checked, unread } = buildRouteInterceptions(config, tree);
+    expect(checked).toBe(2);
+    expect(findings).toEqual([]);
+    expect(unread).toEqual([
+      {
+        subject: "rewrites",
+        reason: "'rewrites' holds 1 entry that is not a literal and was not checked",
+      },
+    ]);
+  });
+
+  it("should not count an unread phase that runs after pages and route handlers", () => {
+    // An `afterFiles` or `fallback` rule cannot reach a served path, so not reading one leaves
+    // nothing unchecked.
+    const { config, tree } = projectWith(
+      [
+        "export default {",
+        "  rewrites: async () => ({",
         "    beforeFiles: [{ source: '/vieja', destination: '/nueva' }],",
         "    afterFiles() { return computed(); },",
+        "    fallback: [...more()],",
         "  }),",
+        "};",
+      ].join("\n"),
+      { "app/vieja/page.tsx": "export default () => null;" },
+    );
+    const { findings, unread } = buildRouteInterceptions(config, tree);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.routes.map((route) => route.pattern)).toEqual(["/vieja"]);
+    expect(findings[0]?.unread).toBe(0);
+    expect(unread).toEqual([]);
+  });
+
+  it("should count an unread return whose phase it cannot tell", () => {
+    const { config, tree } = projectWith(
+      [
+        "export default {",
+        "  rewrites: async () =>",
+        "    LOCAL ? computed() : { beforeFiles: [{ source: '/vieja', destination: '/nueva' }] },",
         "};",
       ].join("\n"),
       { "app/vieja/page.tsx": "export default () => null;" },
     );
     const { findings } = buildRouteInterceptions(config, tree);
     expect(findings).toHaveLength(1);
-    expect(findings[0]?.routes.map((route) => route.pattern)).toEqual(["/vieja"]);
     expect(findings[0]?.unread).toBe(1);
+  });
+
+  it.each([
+    ["a returned list", "[{ source: '/vieja', destination: '/nueva' }]"],
+    ["afterFiles", "({ afterFiles: [{ source: '/vieja', destination: '/nueva' }] })"],
+    ["fallback", "({ fallback: [{ source: '/vieja', destination: '/nueva' }] })"],
+  ])("should not report a rewrite in %s, which runs after the path's page", (_, value) => {
+    // On next start 16.2.6 and 16.5.1 the page answered /vieja under each of these; only
+    // `beforeFiles` rewrote it.
+    const { config, tree } = projectWith(
+      [`export default { rewrites: async () => ${value} };`].join("\n"),
+      {
+        "app/vieja/page.tsx": "export default () => null;",
+        "app/api/estado/route.ts": "export function GET() {}",
+      },
+    );
+    const { findings, checked, unread } = buildRouteInterceptions(config, tree);
+    expect(checked).toBe(2);
+    expect(findings).toEqual([]);
+    expect(unread).toEqual([]);
+  });
+
+  it("should report a beforeFiles rewrite for a route handler's path", () => {
+    const { config, tree } = projectWith(
+      "export default { rewrites: async () => ({ beforeFiles: [{ source: '/api/estado', destination: '/x' }] }) };",
+      { "app/api/estado/route.ts": "export function GET() {}" },
+    );
+    const { findings } = buildRouteInterceptions(config, tree);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.routes.map((route) => route.pattern)).toEqual(["/api/estado"]);
+    expect(findings[0]?.routes[0]?.serves).toMatch(/app\/api\/estado\/route\.ts$/);
   });
 
   it("should refuse a spread of a name the body reassigns before returning", () => {
@@ -905,7 +978,7 @@ describe("a path the configuration routes away from", () => {
         "const known = [{ source: '/vieja', destination: '/nueva' }];",
         "export default {",
         "  rewrites: async () => ({",
-        "    afterFiles: [...known, ...buildTheRest()],",
+        "    beforeFiles: [...known, ...buildTheRest()],",
         "  }),",
         "};",
       ].join("\n"),
@@ -922,7 +995,7 @@ describe("a path the configuration routes away from", () => {
     const { config, tree } = projectWith(
       [
         "function createRewrites() {",
-        "  return [{ source: '/vieja', destination: '/nueva' }];",
+        "  return { beforeFiles: [{ source: '/vieja', destination: '/nueva' }] };",
         "}",
         "export default {",
         "  rewrites: createRewrites,",
@@ -940,7 +1013,7 @@ describe("a path the configuration routes away from", () => {
   it("should follow an option naming a function a variable holds", () => {
     const { config, tree } = projectWith(
       [
-        "const createRewrites = async () => [{ source: '/vieja', destination: '/nueva' }];",
+        "const createRewrites = async () => ({ beforeFiles: [{ source: '/vieja', destination: '/nueva' }] });",
         "export default {",
         "  rewrites: createRewrites,",
         "};",

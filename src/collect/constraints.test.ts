@@ -582,7 +582,7 @@ describe("a path the configuration routes away from", () => {
       pageExtensions: DEFAULT_PAGE_EXTENSIONS,
       isFlagEnabled: () => true,
     });
-    return { config: readNextConfig(root), tree };
+    return { config: readNextConfig(root), tree, root };
   }
 
   const HANDLER = "export function GET() { return new Response('x'); }";
@@ -1365,6 +1365,137 @@ describe("a path the configuration routes away from", () => {
     expect(unread[1]?.reason).toBe(
       "'rewrites' could not be read: default export is not an object literal",
     );
+  });
+
+  describe("a parameterised rule taking every request of a route", () => {
+    const PAGE = "export default () => null;";
+    const DYNAMIC = {
+      "app/blog/[slug]/page.tsx": PAGE,
+      "app/cuenta/page.tsx": PAGE,
+    };
+    const patterns = (config: string, files: Record<string, string> = DYNAMIC) => {
+      const project = projectWith(config, files);
+      const result = buildRouteInterceptions(project.config, project.tree, {
+        root: project.root,
+        pageExtensions: resolved(DEFAULT_PAGE_EXTENSIONS),
+      });
+      return {
+        ...result,
+        routes: result.findings.flatMap((finding) =>
+          finding.routes.map(
+            (route) => `${route.pattern} ${route.serves.replace(/^.*\/app\//, "app/")}`,
+          ),
+        ),
+      };
+    };
+
+    it("should report an afterFiles rewrite covering a dynamic route", () => {
+      const { routes, unread } = patterns(
+        "export default { rewrites: async () => ({ afterFiles: [{ source: '/blog/:slug', destination: '/api/hora' }] }) };",
+      );
+      expect(routes).toEqual(["/blog/:slug app/blog/[slug]/page.tsx"]);
+      expect(unread).toEqual([]);
+    });
+
+    it("should report a returned list only against dynamic routes, which it runs before", () => {
+      // On next start 16.5.1 '/:path*' as a list took /blog/uno and left /cuenta to its page.
+      const { routes } = patterns(
+        "export default { rewrites: async () => [{ source: '/:path*', destination: 'https://old.example/:path*' }] };",
+      );
+      expect(routes).toEqual(["/:path* app/blog/[slug]/page.tsx"]);
+    });
+
+    it("should report a redirect covering static and dynamic routes alike", () => {
+      const { routes } = patterns(
+        "export default { redirects: async () => [{ source: '/:path*', destination: 'https://new.example/:path*', permanent: true }] };",
+      );
+      expect(routes.sort()).toEqual([
+        "/:path* app/blog/[slug]/page.tsx",
+        "/:path* app/cuenta/page.tsx",
+      ]);
+    });
+
+    it("should not report a fallback rewrite, which runs after dynamic routes", () => {
+      const { findings, unread } = patterns(
+        "export default { rewrites: async () => ({ fallback: [{ source: '/:path*', destination: 'https://old.example/:path*' }] }) };",
+      );
+      expect(findings).toEqual([]);
+      expect(unread).toEqual([]);
+    });
+
+    it("should not report a pattern covering only some of a catch-all's requests", () => {
+      const { findings } = patterns(
+        "export default { rewrites: async () => [{ source: '/docs/:p', destination: '/x' }] };",
+        { "app/docs/[...p]/page.tsx": PAGE },
+      );
+      expect(findings).toEqual([]);
+    });
+
+    it("should not report a rule with a condition", () => {
+      const { findings, unread } = patterns(
+        "export default { rewrites: async () => [{ source: '/blog/:slug', has: [{ type: 'query', key: 'x' }], destination: '/x' }] };",
+      );
+      expect(findings).toEqual([]);
+      expect(unread).toEqual([]);
+    });
+
+    it("should not report a route a rewrite's destination still lands in", () => {
+      // On next start 16.5.1 /entrada/uno rendered the post the redirect took /blog/uno from.
+      const { findings } = patterns(
+        [
+          "export default {",
+          "  redirects: async () => [{ source: '/blog/:slug', destination: '/x', permanent: false }],",
+          "  rewrites: async () => [{ source: '/entrada/:s', destination: '/blog/:s' }],",
+          "};",
+        ].join("\n"),
+      );
+      expect(findings).toEqual([]);
+    });
+
+    it("should name the comparison it did not make where a proxy can reach the route", () => {
+      const { findings, unread } = patterns(
+        "export default { rewrites: async () => [{ source: '/blog/:slug', destination: '/x' }] };",
+        { ...DYNAMIC, "proxy.ts": "export function proxy() {}" },
+      );
+      expect(findings).toEqual([]);
+      expect(unread).toEqual([
+        {
+          subject: "rewrites",
+          reason:
+            "'rewrites' was not compared for /blog/:slug against /blog/[slug], because a proxy can rewrite a request to it",
+        },
+      ]);
+    });
+
+    it("should name the comparison it did not make where a destination is not a literal", () => {
+      const { findings, unread } = patterns(
+        "export default { rewrites: async () => [{ source: '/blog/:slug', destination: target }] };",
+      );
+      expect(findings).toEqual([]);
+      expect(unread.map((reading) => reading.reason)).toEqual([
+        "'rewrites' was not compared for /blog/:slug against /blog/[slug], because a rewrite's destination is not a literal",
+      ]);
+    });
+
+    it("should count an unread afterFiles rule where the project has a dynamic route", () => {
+      const { unread } = patterns(
+        "export default { rewrites: async () => ({ afterFiles: [...computed()] }) };",
+      );
+      expect(unread.map((reading) => reading.reason)).toContain(
+        "'rewrites' holds 1 entry that is not a literal and was not checked",
+      );
+    });
+
+    it("should match without regard to case unless case-sensitive routes are on", () => {
+      const rule = "rewrites: async () => [{ source: '/BLOG/:slug', destination: '/x' }]";
+      expect(patterns(`export default { ${rule} };`).routes).toEqual([
+        "/BLOG/:slug app/blog/[slug]/page.tsx",
+      ]);
+      expect(
+        patterns(`export default { experimental: { caseSensitiveRoutes: true }, ${rule} };`)
+          .findings,
+      ).toEqual([]);
+    });
   });
 });
 

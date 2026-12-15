@@ -1079,3 +1079,36 @@ describe("the framework modules a file held whole and unread", () => {
     ]);
   });
 });
+
+describe("a used API its documentation marks deprecated", () => {
+  const PREDICATE: PredicateSet = {
+    id: "file-conventions/route-segment-config/preferredRegion",
+    cost: "FS",
+    noSuggestion: SILENT,
+    detectUsed: () => match([`${ROOT}/app/page.tsx`]),
+  };
+  const surface = (deprecation?: string): SurfaceDerivation => {
+    const base = surfaceOf([PREDICATE.id]);
+    if (base.status !== "available") throw new Error("unavailable");
+    return {
+      ...base,
+      entries: base.entries.map((entry) => ({
+        ...entry,
+        ...(deprecation === undefined ? {} : { deprecation }),
+      })),
+    };
+  };
+
+  it("should stay used and carry what the page says", () => {
+    const entry = classify(buildCatalog(surface("Remove the export."), [PREDICATE]), contextWith())
+      .entries[0];
+    expect(entry?.bucket).toBe("used");
+    expect(entry?.deprecated).toBe("Remove the export.");
+  });
+
+  it("should carry nothing where the page marks nothing", () => {
+    expect(
+      classify(buildCatalog(surface(), [PREDICATE]), contextWith()).entries[0]?.deprecated,
+    ).toBeUndefined();
+  });
+});

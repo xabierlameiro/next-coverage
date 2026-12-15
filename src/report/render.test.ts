@@ -1950,3 +1950,14 @@ describe("the options the installed release removed", () => {
     );
   });
 });
+
+describe("a used API its documentation marks deprecated", () => {
+  it("should print what the page says under the entry", () => {
+    const [page, ...rest] = RESULT.entries;
+    const entries = [
+      { ...(page as (typeof RESULT.entries)[number]), deprecated: "Remove it." },
+      ...rest,
+    ];
+    expect(renderReport({ ...RESULT, entries }, OPTIONS)).toContain("      deprecated: Remove it.");
+  });
+});

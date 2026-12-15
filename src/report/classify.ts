@@ -102,6 +102,11 @@ export type ClassifiedEntry = {
    */
   readonly restatesUsed?: true;
   /**
+   * What the documentation says about the API being deprecated, on a used entry whose page marks
+   * it so. The bucket stays: the project does use it, and `next build` says so with a warning.
+   */
+  readonly deprecated?: string;
+  /**
    * Things the project declared that have no counterpart elsewhere. Reported next to the
    * entry without changing its bucket, and without saying which side is wrong.
    */
@@ -739,6 +744,9 @@ export function classify(
         bucket: "used",
         evidence: sortedEvidence(used.evidence, root),
         ...(used.note === undefined ? {} : { note: used.note }),
+        ...(entry.surface.deprecation === undefined
+          ? {}
+          : { deprecated: entry.surface.deprecation }),
         ...(alsoApplies?.matched
           ? {
               alsoWouldApply: {

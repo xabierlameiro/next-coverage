@@ -77,6 +77,13 @@ export type SurfaceEntry = {
    */
   readonly status?: string;
   /**
+   * What the page says about the API being deprecated, present only where its title marks it so:
+   * `preferredRegion (deprecated)` from 16.4. The text is the page's own "Deprecated" callout, with
+   * link targets dropped. Keyed on the title rather than the callout, because a callout can be
+   * about one part of a page — `generate-metadata` carries one — and the title is about all of it.
+   */
+  readonly deprecation?: string;
+  /**
    * Whether the page documents an API a project can adopt. False for pages about extending or
    * operating Next.js. Governs counting only: a non-adoptable entry is still derived, still
    * addressable, and still joins an authored predicate if one names it.
@@ -171,6 +178,7 @@ type Frontmatter = { title?: unknown; version?: unknown; related?: { links?: unk
 type ReadFrontmatter = {
   title?: string;
   status?: string;
+  deprecation?: string;
   links: string[];
   failed: boolean;
 };
@@ -195,6 +203,8 @@ function readFrontmatter(path: string): ReadFrontmatter {
   if (!parsed || typeof parsed !== "object") return { links: [], failed: true };
 
   const title = typeof parsed.title === "string" ? parsed.title : undefined;
+  const deprecation =
+    title !== undefined && DEPRECATED_IN_TITLE.test(title) ? deprecationOf(raw) : undefined;
   // Kept as written. Mapping it onto a vocabulary of our own would lose a value a later
   // version introduces, and would invite reading `canary` as absent from the release.
   const status = typeof parsed.version === "string" ? parsed.version : undefined;
@@ -207,7 +217,17 @@ function readFrontmatter(path: string): ReadFrontmatter {
     failed: false,
     ...(title === undefined ? {} : { title }),
     ...(status === undefined ? {} : { status }),
+    ...(deprecation === undefined ? {} : { deprecation }),
   };
+}
+
+const DEPRECATED_IN_TITLE = /\(deprecated\)/i;
+
+/** The page's "Deprecated" callout as plain text, or what the title says where there is none. */
+function deprecationOf(raw: string): string {
+  const callout = /^> \*\*Deprecated:?\*\*:?\s*(.+)$/im.exec(raw)?.[1];
+  if (callout === undefined) return "its documentation marks it deprecated";
+  return callout.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
 }
 
 function toDomain(segment: string): Domain | "unknown" {
@@ -348,6 +368,7 @@ export function deriveSurface(installed: InstalledNext | undefined): SurfaceDeri
       frontmatterFailed: frontmatter.failed,
       adoptable: isAdoptableDomain(domain),
       ...(frontmatter.status === undefined ? {} : { status: frontmatter.status }),
+      ...(frontmatter.deprecation === undefined ? {} : { deprecation: frontmatter.deprecation }),
     });
   }
 

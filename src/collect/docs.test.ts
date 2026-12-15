@@ -195,3 +195,43 @@ describe("the removed options the pinned releases document", () => {
     },
   );
 });
+
+describe("a page whose title marks its API deprecated", () => {
+  const titled = (title: string, body: string) =>
+    `---\ntitle: ${title}\ndescription: x\n---\n\n${body}\n`;
+  const deprecationOf = (pages: Record<string, string>, id: string) =>
+    available(packageWith(pages)).entries.find((entry) => entry.id === id)?.deprecation;
+  const ROOT = "app/api-reference/file-conventions/route-segment-config";
+
+  it("should carry the page's callout, with link targets dropped", () => {
+    const page = titled(
+      "preferredRegion (deprecated)",
+      "> **Deprecated:** Remove the `preferredRegion` export. See the [message](../m.md) for details.",
+    );
+    expect(
+      deprecationOf(
+        { [`${ROOT}/preferredRegion.md`]: page },
+        "file-conventions/route-segment-config/preferredRegion",
+      ),
+    ).toBe("Remove the `preferredRegion` export. See the message for details.");
+  });
+
+  it("should say the title marks it where the page has no callout", () => {
+    expect(
+      deprecationOf(
+        { [`${ROOT}/old.md`]: titled("old (deprecated)", "Body.") },
+        "file-conventions/route-segment-config/old",
+      ),
+    ).toBe("its documentation marks it deprecated");
+  });
+
+  it("should leave a callout about one part of a page alone", () => {
+    const page = titled("generateMetadata", "> **Deprecated:** The `viewport` option is.");
+    expect(
+      deprecationOf(
+        { "app/api-reference/functions/generate-metadata.md": page },
+        "functions/generate-metadata",
+      ),
+    ).toBeUndefined();
+  });
+});

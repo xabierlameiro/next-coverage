@@ -169,6 +169,8 @@ export type SerialisedEntry = {
   readonly reopenedFrom?:
     | { readonly condition: string; readonly outcome: string }
     | { readonly from: string; readonly why: string };
+  /** What the documentation says about the API being deprecated, on a used entry it marks so. */
+  readonly deprecated?: string;
   /**
    * The page the entry was derived from: its path relative to the bundled API reference as the
    * installed package ships it, and the same page's address on the public site. On every entry,
@@ -610,6 +612,7 @@ function serialiseEntry(entry: ClassifiedEntry): SerialisedEntry {
     ...(entry.gain === undefined ? {} : { gain: entry.gain }),
     ...(entry.reasons === undefined ? {} : { reasons: entry.reasons }),
     ...(entry.reopenedFrom === undefined ? {} : { reopenedFrom: entry.reopenedFrom }),
+    ...(entry.deprecated === undefined ? {} : { deprecated: entry.deprecated }),
     docs: { path: entry.docs.path, url: entry.docs.url },
     ...(entry.silence === undefined ? {} : { silence: serialiseSilence(entry.silence) }),
     ...(entry.skippedForFlag === undefined ? {} : { skippedForFlag: entry.skippedForFlag }),

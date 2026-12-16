@@ -1647,6 +1647,17 @@ describe("a route parameter threaded down, read off the binding", () => {
     expect(condition(context)?.matched).toBe(false);
   });
 
+  it("should not follow a chain whose leaf reads params in a plain callback", () => {
+    // sim's block configs: `tool: (params) => params.operation`, no component and no hook.
+    const context = project({
+      "app/[id]/page.tsx": ROUTE,
+      "app/[id]/detalle.tsx":
+        "'use client';\nimport { bloque } from './bloque';\nexport function Detalle({ id }) { return bloque.tool({ operation: id }); }",
+      "app/[id]/bloque.ts": "export const bloque = { tool: (params) => params.operation };",
+    });
+    expect(condition(context)?.matched).toBe(false);
+  });
+
   /** The corrected reading is not silence: a component actually given the params still reports. */
   it("should still follow a chain whose leaf is handed the route's own params", () => {
     const context = project({

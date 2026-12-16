@@ -314,6 +314,14 @@ export type SourceFileRecord = {
    * the body are not read: what they await is not awaited before the page renders.
    */
   readonly defaultExportAwaitsData: boolean;
+  /**
+   * Whether the file reads the request's cookies or headers some way other than `next/headers`:
+   * `.cookies` or `.headers` on the request a handler, the proxy or the middleware receives, and
+   * for cookies also `document.cookie` or an import of a cookie library. A response's headers
+   * are not the request's, so a member of that name on anything else does not count.
+   */
+  readonly readsCookies: boolean;
+  readonly readsHeaders: boolean;
   /** Calls to `fetch` carrying a `next` option: the framework extension, not the platform API. */
   /**
    * Top-level key names of an exported object literal, by export name. Names only: a value is read
@@ -767,6 +775,77 @@ function importIsErased(
     bindings.every((binding) => binding.typeOnly || !valueNames.has(binding.local))
   );
 }
+
+/** The exports the framework hands a request to. */
+const REQUEST_RECEIVERS = new Set([
+  "GET",
+  "HEAD",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "OPTIONS",
+  "proxy",
+  "middleware",
+]);
+
+/**
+ * The names a file gives the request its exported handlers, proxy or middleware receive: the
+ * first parameter of each, where it is a plain identifier, and any parameter typed as a request. A name the file reuses elsewhere
+ * counts there too, which over-reads, and over-reading here only withholds a claim.
+ */
+function requestParameterNames(source: ts.SourceFile): ReadonlySet<string> {
+  const names = new Set<string>();
+  const take = (fn: ts.SignatureDeclaration | undefined): void => {
+    const first = fn?.parameters[0]?.name;
+    if (first !== undefined && ts.isIdentifier(first)) names.add(first.text);
+  };
+  // A handler wrapped before it is exported, `GET = withAxiom(getHandler)` as briOS writes it,
+  // names its request nowhere the exports show, so a parameter typed as a request counts too.
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isParameter(node) &&
+      ts.isIdentifier(node.name) &&
+      node.type !== undefined &&
+      ts.isTypeReferenceNode(node.type) &&
+      ts.isIdentifier(node.type.typeName) &&
+      REQUEST_TYPES.has(node.type.typeName.text)
+    ) {
+      names.add(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  for (const statement of source.statements) {
+    if (ts.isFunctionDeclaration(statement) && isExported(statement)) {
+      if (statement.name !== undefined && REQUEST_RECEIVERS.has(statement.name.text))
+        take(statement);
+    } else if (ts.isVariableStatement(statement) && isExported(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(declaration.name) || !REQUEST_RECEIVERS.has(declaration.name.text)) {
+          continue;
+        }
+        const init = declaration.initializer;
+        if (init !== undefined && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
+          take(init);
+        }
+      }
+    }
+  }
+  return names;
+}
+
+/** The types a request is written under. */
+const REQUEST_TYPES = new Set(["NextRequest", "Request"]);
+
+/** Packages whose whole purpose is reading and writing cookies. */
+const COOKIE_LIBRARIES = new Set([
+  "cookie",
+  "cookies-next",
+  "js-cookie",
+  "react-cookie",
+  "universal-cookie",
+]);
 
 /** The props a page receives as promises the framework resolves from the request itself. */
 const ROUTE_PROPS = new Set(["params", "searchParams"]);
@@ -1425,6 +1504,10 @@ function parseFile(
   // A service worker's `fetch` is the browser's, and takes none of the framework's options.
   let isServiceWorker = false;
   let readsProcessArgv = false;
+  let readsCookies = false;
+  // Read before the walk: a handler's parameter is named before its body uses it.
+  const requestNames = requestParameterNames(source);
+  let readsHeaders = false;
   const unawaitedLocalAsyncCalls: string[] = [];
   const getArguments: string[] = [];
   const statusValues: number[] = [];
@@ -1539,6 +1622,14 @@ function parseFile(
     } else if (ts.isPropertyAssignment(node) && propertyNameIs(node, "userAgent")) {
       userAgents.push(...userAgentLiteralsOf(node.initializer));
     } else if (ts.isPropertyAccessExpression(node)) {
+      const member = node.name.text;
+      const receiver = node.expression;
+      if (ts.isIdentifier(receiver)) {
+        if (requestNames.has(receiver.text)) {
+          if (member === "cookies") readsCookies = true;
+          else if (member === "headers") readsHeaders = true;
+        } else if (receiver.text === "document" && member === "cookie") readsCookies = true;
+      }
       const key = environmentKeyOf(node);
       if (key !== undefined) environmentReads.add(key);
       const chain = chainOf(node, shadowedRoots);
@@ -1752,6 +1843,9 @@ function parseFile(
     isTest: isTestFile(path),
     ...(signal === undefined ? {} : { runsElsewhere: signal }),
     looksLikeAScript: readsProcessArgv || text.startsWith("#!"),
+    readsCookies:
+      readsCookies || [...imports.keys()].some((specifier) => COOKIE_LIBRARIES.has(specifier)),
+    readsHeaders,
   };
 }
 

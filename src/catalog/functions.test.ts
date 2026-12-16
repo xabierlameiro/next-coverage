@@ -1379,6 +1379,63 @@ describe("the product abstentions, reopened", () => {
       expect(strictVerdict("functions/cookies", project({}))?.matched).toBe(false);
     });
 
+    /**
+     * briOS's route handlers read `request.cookies` and `request.headers`, and jqlang's rate
+     * limiter reads `request.headers`: the note that nothing reads either was untrue there.
+     */
+    it("should not claim nothing reads a cookie where a handler reads the request's", () => {
+      const context = project({
+        ...WITH_ROOT,
+        "app/api/a/route.ts":
+          "export function GET(req: Request & { cookies: any }) { return Response.json(req.cookies.get('s')); }",
+      });
+      expect(strictVerdict("functions/cookies", context)?.matched).toBe(false);
+      expect(strictVerdict("functions/headers", context)?.matched).toBe(true);
+    });
+
+    it("should not claim nothing reads a header where a handler reads the request's", () => {
+      const context = project({
+        ...WITH_ROOT,
+        "app/api/a/route.ts":
+          "export function GET(req: Request) { return Response.json(req.headers.get('x-ip')); }",
+      });
+      expect(strictVerdict("functions/headers", context)?.matched).toBe(false);
+    });
+
+    it("should read a request typed as one inside a handler wrapped before it is exported", () => {
+      const context = project({
+        ...WITH_ROOT,
+        "app/api/a/route.ts": [
+          "async function handler(req: NextRequest) { return Response.json(req.cookies.get('s')); }",
+          "export const GET = wrap(handler);",
+        ].join("\n"),
+      });
+      expect(strictVerdict("functions/cookies", context)?.matched).toBe(false);
+    });
+
+    // rustfs reads a fetched response's headers and TanStack's header groups, neither a request.
+    it("should not count headers read off something other than a request", () => {
+      const context = project({
+        ...WITH_ROOT,
+        "app/c.tsx":
+          "export async function load() { const r = await fetch('/x'); return r.headers.get('etag'); }",
+      });
+      expect(strictVerdict("functions/headers", context)?.matched).toBe(true);
+    });
+
+    it("should count document.cookie and a cookie library as reading cookies", () => {
+      const viaDocument = project({
+        ...WITH_ROOT,
+        "app/c.tsx": "'use client';\nexport const read = () => document.cookie;",
+      });
+      const viaLibrary = project({
+        ...WITH_ROOT,
+        "app/c.ts": "import Cookies from 'js-cookie';\nexport const read = () => Cookies.get('a');",
+      });
+      expect(strictVerdict("functions/cookies", viaDocument)?.matched).toBe(false);
+      expect(strictVerdict("functions/cookies", viaLibrary)?.matched).toBe(false);
+    });
+
     it("should mark every one of them, and mark nothing that cites a chain", () => {
       const marked = FUNCTION_PREDICATES.filter((entry) => entry.restatesUsed === true).map(
         (entry) => entry.id,

@@ -188,8 +188,7 @@ used file-conventions/public-folder (1)
 not-evaluated file-conventions/route
 used file-conventions/route-groups (2)
 not-evaluated file-conventions/route-segment-config/dynamicParams
-would-apply file-conventions/route-segment-config/instant
-  app/layout.tsx
+not-evaluated file-conventions/route-segment-config/instant
 would-apply file-conventions/route-segment-config/maxDuration
   app/layout.tsx
 not-evaluated file-conventions/route-segment-config/preferredRegion

@@ -1130,6 +1130,17 @@ describe("the route conventions, reopened", () => {
     },
   );
 
+  // Its page: "The `instant` export only works when `cacheComponents` is enabled."
+  it("should not suggest instant to a project without cacheComponents", () => {
+    const context = project(
+      { "app/layout.tsx": PAGE, "app/page.tsx": PAGE },
+      undefined,
+      (flag) => flag !== "cacheComponents",
+    );
+    expect(strictFor("instant", context)?.matched).toBe(false);
+    expect(strictFor("maxDuration", context)?.matched).toBe(true);
+  });
+
   it("should mark the three whose condition is their own detection inverted", () => {
     for (const symbol of ["maxDuration", "runtime", "instant"]) {
       expect(routeSegmentConfigPredicate(surface(RSC_ID(symbol)))?.restatesUsed).toBe(true);

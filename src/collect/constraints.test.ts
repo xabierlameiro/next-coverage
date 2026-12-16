@@ -1542,6 +1542,63 @@ describe("a path the configuration routes away from", () => {
       };
     };
 
+    describe("a rule that sets basePath: false", () => {
+      // Measured on next start 16.5.1, each case on its own server. With basePath '/base':
+      // /:slug left /base/otra serving its page, /base/blog/:s took /base/blog/uno, /:path* took
+      // every path. With no basePath, /blog/:s took /blog/uno.
+      const FILES = {
+        "app/otra/page.tsx": "export default () => null;",
+        "app/blog/[slug]/page.tsx": "export default () => null;",
+      };
+      const redirects = (base: string, ...sources: string[]) =>
+        [
+          "export default {",
+          base,
+          "  redirects: async () => [",
+          ...sources.map(
+            (source) =>
+              `    { source: '${source}', destination: 'https://example.test/', permanent: false, basePath: false },`,
+          ),
+          "  ],",
+          "};",
+        ].join("\n");
+
+      it("should match the source against the whole URL under a basePath", () => {
+        const { routes, unread } = patterns(
+          redirects("  basePath: '/base',", "/:slug", "/base/blog/:s"),
+          FILES,
+        );
+        expect(routes).toEqual(["/base/blog/:s app/blog/[slug]/page.tsx"]);
+        expect(unread).toEqual([]);
+      });
+
+      it("should take every route with a catch-all source", () => {
+        const { routes } = patterns(redirects("  basePath: '/base',", "/:path*"), FILES);
+        expect(routes.sort()).toEqual([
+          "/:path* app/blog/[slug]/page.tsx",
+          "/:path* app/otra/page.tsx",
+        ]);
+      });
+
+      it("should read the source as written with no basePath", () => {
+        const { routes } = patterns(redirects("", "/blog/:s"), FILES);
+        expect(routes).toEqual(["/blog/:s app/blog/[slug]/page.tsx"]);
+      });
+
+      it("should name the rule where the basePath cannot be read", () => {
+        const { routes, unread } = patterns(
+          redirects("  basePath: process.env.BASE,", "/blog/:s"),
+          FILES,
+        );
+        expect(routes).toEqual([]);
+        expect(unread.map((u) => u.reason)).toContainEqual(
+          expect.stringContaining(
+            "'redirects' was not compared for /blog/:s, which sets basePath: false, because 'basePath' could not be read",
+          ),
+        );
+      });
+    });
+
     it("should report an afterFiles rewrite covering a dynamic route", () => {
       const { routes, unread } = patterns(
         "export default { rewrites: async () => ({ afterFiles: [{ source: '/blog/:slug', destination: '/api/hora' }] }) };",

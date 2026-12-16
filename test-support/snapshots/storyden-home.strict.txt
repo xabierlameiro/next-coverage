@@ -91,9 +91,7 @@ would-apply file-conventions/intercepting-routes
 used file-conventions/layout (4)
 would-apply file-conventions/loading
   src/app/(home)/blog/[...slug]/page.tsx
-  src/app/(home)/docs/page.tsx
   src/app/(home)/page.tsx
-  src/app/docs/[...slug]/page.tsx
 used file-conventions/mdx-components (1)
 not-evaluated file-conventions/metadata/app-icons
 not-evaluated file-conventions/metadata/manifest

@@ -585,7 +585,7 @@ function uncaughtNotFoundInHelpers(context: PredicateContext): Suggestion {
 function asyncPages(context: PredicateContext): string[] {
   return filesFor(context, "page").filter((page) => {
     const source = context.sources.byPath.get(page);
-    return source?.hasAsyncDefaultExport === true && !source.isTest;
+    return source?.defaultExportAwaitsData === true && !source.isTest;
   });
 }
 

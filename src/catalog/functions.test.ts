@@ -998,6 +998,18 @@ describe("a page that cannot vary its metadata per entity", () => {
     ]);
   });
 
+  // A client page cannot export the function, as postiz's extension modal shows.
+  it("should not cite a client page, which cannot export it", () => {
+    const predicate = predicateFor("functions/generate-metadata").wouldApply;
+    if (!predicate) throw new Error("generate-metadata carries no would-apply condition");
+    const context = project({
+      "app/[id]/page.tsx": "'use client';\nexport default function Page() { return null; }\n",
+    });
+    expect(
+      predicate(context, surface("functions/generate-metadata", "generateMetadata")).matched,
+    ).toBe(false);
+  });
+
   it("should not cite a page whose layout above states the title", () => {
     expect(verdict().evidence).not.toContain(
       fileIn("incomplete-app", "app", "catalogo", "[id]", "page.tsx"),

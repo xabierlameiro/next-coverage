@@ -1633,6 +1633,21 @@ describe("serverComponentsHmrCache", () => {
     expect(hmrVerdict(context).wouldApply?.matched).toBe(false);
   });
 
+  /**
+   * The cache holds fetches made while Server Components render. easy-invoice-pdf's no-store
+   * calls are reached only from route handlers, and a pinned project cited the handler itself.
+   */
+  it("should say nothing about a fetch only route handlers reach", () => {
+    const context = project({
+      "next.config.ts": "export default {};",
+      "app/api/hook/route.ts":
+        "import { load } from '../../data';\nexport async function POST() { await load(); return new Response(); }",
+      "app/data.ts": UNCACHED,
+      "app/page.tsx": "export default function Page() { return null; }",
+    });
+    expect(hmrVerdict(context).wouldApply?.matched).toBe(false);
+  });
+
   it("should say nothing about a fetch in the client closure", () => {
     // It runs in the browser, where no cache of the framework's stands between it and the network.
     const context = project({

@@ -1728,13 +1728,23 @@ describe("the tranche named for where its options run", () => {
 });
 
 describe("the tranche readable only once the bundler is known", () => {
-  const BUNDLER_SCOPED = [
-    "cssChunking",
-    "turbopackChunking",
-    "turbopackMemoryEviction",
-    "turbopackLocalPostcssConfig",
-    "useLightningcss",
-  ];
+  const BUNDLER_SCOPED = ["cssChunking", "turbopackLocalPostcssConfig", "useLightningcss"];
+  /** Reopened once on "the default is in force", which names nothing to change, and refused again. */
+  const DEFAULT_ONLY = ["turbopackChunking", "turbopackMemoryEviction"];
+
+  it.each(DEFAULT_ONLY)("should refuse %s again, carrying its condition", (option) => {
+    const predicate = CONFIG_PREDICATES.find(
+      (entry) => entry.id === `config/next-config-js/${option}`,
+    );
+    expect(predicate?.wouldApply).toBeUndefined();
+    expect(predicate?.wouldApplyStrict).toBeUndefined();
+    expect(predicate?.reopenedFrom).toBeUndefined();
+    const silence = predicate?.noSuggestion;
+    expect(silence?.kind).toBe("examined");
+    expect(silence?.kind === "examined" ? silence.outcome : "").toContain(
+      "reported as a constraint",
+    );
+  });
 
   /**
    * All five shared one outcome — what can be said is a constraint on a configured value rather
@@ -1752,14 +1762,17 @@ describe("the tranche readable only once the bundler is known", () => {
     expect(predicate?.reopenedFrom?.outcome).toContain("reported as a constraint");
   });
 
-  it.each(BUNDLER_SCOPED)("should report %s as used where it is configured", (option) => {
-    const id = `config/next-config-js/${option}`;
-    const predicate = CONFIG_PREDICATES.find((entry) => entry.id === id);
-    const context = project({
-      "next.config.ts": `export default { experimental: { ${option}: true } };`,
-    });
-    expect(predicate?.detectUsed(context, surface(id)).matched).toBe(true);
-  });
+  it.each([...BUNDLER_SCOPED, ...DEFAULT_ONLY])(
+    "should report %s as used where it is configured",
+    (option) => {
+      const id = `config/next-config-js/${option}`;
+      const predicate = CONFIG_PREDICATES.find((entry) => entry.id === id);
+      const context = project({
+        "next.config.ts": `export default { experimental: { ${option}: true } };`,
+      });
+      expect(predicate?.detectUsed(context, surface(id)).matched).toBe(true);
+    },
+  );
 });
 
 describe("useLightningcss on a webpack project", () => {

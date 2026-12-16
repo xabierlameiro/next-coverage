@@ -73,16 +73,14 @@ not-evaluated config/next-config-js/taint
 not-evaluated config/next-config-js/trailingSlash
 not-evaluated config/next-config-js/transpilePackages
 not-evaluated config/next-config-js/turbopack
-would-apply config/next-config-js/turbopackChunking
-  next.config.ts
+not-evaluated config/next-config-js/turbopackChunking
 not-evaluated config/next-config-js/turbopackFileSystemCache
 not-evaluated config/next-config-js/turbopackGc
 not-evaluated config/next-config-js/turbopackIgnoreIssue
 not-evaluated config/next-config-js/turbopackLazyDynamicImports
 not-evaluated config/next-config-js/turbopackLazyDynamicImportsSSR
 not-evaluated config/next-config-js/turbopackLocalPostcssConfig
-would-apply config/next-config-js/turbopackMemoryEviction
-  next.config.ts
+not-evaluated config/next-config-js/turbopackMemoryEviction
 not-evaluated config/next-config-js/turbopackPluginRuntimeStrategy
 used config/next-config-js/turbopackRustReactCompiler (1)
 used config/next-config-js/typedRoutes (1)

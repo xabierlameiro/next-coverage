@@ -28,6 +28,9 @@ const TRANSPILED_LIST = join("dist", "lib", "default-transpiled-packages.json");
 /** Where the optimized-imports list ships. The ESM build is the one carrying the literal. */
 const OPTIMIZE_LIST = join("dist", "esm", "server", "config.js");
 
+/** Where the config loader ships, which settles `turbopackGc` when a project leaves it unset. */
+const CONFIG_LOADER = join("dist", "esm", "server", "config.js");
+
 /** Where the expression naming the crawlers served blocking metadata ships. */
 const HTML_BOTS = join("dist", "shared", "lib", "router", "utils", "html-bots.js");
 
@@ -373,7 +376,32 @@ export function readOptionDefaults(
         "treating it as unreadable rather than as a release that dropped its defaults",
     );
   }
+  const gc = turbopackGcDefault(read(join(installed.realPath, CONFIG_LOADER)));
+  if (gc !== undefined) defaults.set("experimental.turbopackGc", gc);
   return resolved(defaults);
+}
+
+/**
+ * The value `experimental.turbopackGc` holds when unset, which `defaultConfig` does not carry: the
+ * config loader settles it while normalising the option into the object Turbopack takes. Read off
+ * that normalisation's last branch, the one an unset option reaches. 16.5.1 gives it `{}`, which is
+ * what `true` gives, so `true` restates it; 16.4.6 gives it `undefined`, which is what `false`
+ * gives. Undefined where the block is not found, so nothing is claimed for a release that moved it.
+ */
+export function turbopackGcDefault(raw: string | undefined): boolean | undefined {
+  if (raw === undefined) return undefined;
+  const start = raw.indexOf("const turbopackGc = result.experimental.turbopackGc;");
+  if (start === -1) return undefined;
+  const end = raw.indexOf("result.experimental.turbopackGcOptions = turbopackGcOptions", start);
+  if (end === -1) return undefined;
+  const block = raw.slice(start, end);
+  const unset =
+    /\} else \{\s*(?:\/\/[^\n]*\s*)*turbopackGcOptions = (\{\}|undefined);\s*\}\s*;?\s*$/.exec(
+      block,
+    )?.[1];
+  if (unset === "{}") return true;
+  if (unset === "undefined") return false;
+  return undefined;
 }
 
 export function readFrameworkDefaults(installed: InstalledNext | undefined): FrameworkDefaults {

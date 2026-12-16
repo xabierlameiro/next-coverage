@@ -10,6 +10,7 @@ import {
   readServerExternals,
   readTranspiled,
   readWebVitals,
+  turbopackGcDefault,
 } from "./defaults.js";
 import { type InstalledNext, resolveInstalledNext } from "./project.js";
 
@@ -372,5 +373,46 @@ describe("the metrics the installed release accepts", () => {
     expect(found.status).toBe("unresolved");
     if (found.status !== "unresolved") return;
     expect(found.reason).toContain("WEB_VITALS");
+  });
+});
+
+describe("the turbopackGc value an unset option gets", () => {
+  const loader = (unset: string, comment = "") =>
+    [
+      "    const turbopackGc = result.experimental.turbopackGc;",
+      "    let turbopackGcOptions;",
+      "    if (typeof turbopackGc === 'boolean') {",
+      "        turbopackGcOptions = turbopackGc ? {} : undefined;",
+      "    } else if (typeof turbopackGc === 'object' && turbopackGc !== null) {",
+      "        turbopackGcOptions = { minProgressMs: turbopackGc.minProgressMs };",
+      "    } else {",
+      ...(comment === "" ? [] : [`        // ${comment}`]),
+      `        turbopackGcOptions = ${unset};`,
+      "    }",
+      "    ;",
+      "    result.experimental.turbopackGcOptions = turbopackGcOptions;",
+    ].join("\n");
+
+  it("should read on where the unset branch gives what true gives", () => {
+    expect(turbopackGcDefault(loader("{}", "Not set by the user: enabled by default."))).toBe(true);
+  });
+
+  it("should read off where it gives what false gives", () => {
+    expect(turbopackGcDefault(loader("undefined"))).toBe(false);
+  });
+
+  it("should claim nothing where the block is not there", () => {
+    expect(turbopackGcDefault("export {}")).toBeUndefined();
+    expect(turbopackGcDefault(undefined)).toBeUndefined();
+  });
+
+  it.each(available)("should match the release on $name", (fixture) => {
+    // 16.4.0 added the option off by default and 16.5.0 turned it on; earlier releases lack it.
+    const defaults = readOptionDefaults(installedOf(fixture));
+    if (defaults.status !== "resolved") return;
+    const [major = 0, minor = 0] = fixture.next.split(".").map(Number);
+    const expected =
+      major === 16 && minor >= 5 ? true : major === 16 && minor === 4 ? false : undefined;
+    expect(defaults.value.get("experimental.turbopackGc")).toBe(expected);
   });
 });

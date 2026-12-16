@@ -61,7 +61,7 @@ function declares(file: SourceFileRecord, directive: string): boolean {
 
 /**
  * The graph joins files over the references that survive compilation: a type-only import is erased,
- * so it is not an edge. A dynamic import with a literal specifier is one, because the module it
+ * and so is one whose names the file only reads as types, so neither is an edge. A dynamic import with a literal specifier is one, because the module it
  * names still ships, in a chunk of its own.
  */
 export function buildGraph(index: SourceIndex): ModuleGraph {
@@ -76,7 +76,9 @@ export function buildGraph(index: SourceIndex): ModuleGraph {
 
     const targets: string[] = [];
     for (const reference of file.moduleReferences) {
-      if (reference.typeOnly || reference.resolution.kind !== "internal") continue;
+      if (reference.typeOnly || reference.erased || reference.resolution.kind !== "internal") {
+        continue;
+      }
       const target = reference.resolution.path;
       const scanned = index.byPath.get(target);
       if (scanned === undefined) {

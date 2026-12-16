@@ -891,14 +891,24 @@ const SEGMENTS_WANTING_A_GROUP = 8;
  * A root with many sibling segments and no group. What counts as many is a threshold rather than a
  * fact, which is why the condition is opt-in: a flat root is a shape, not a defect.
  */
+/** Whether a page or a route handler sits in the directory or anywhere below it. */
+function servesAUrl(node: RouteNode): boolean {
+  return (
+    node.conventions.some((found) => found.name === "page" || found.name === "route") ||
+    node.children.some(servesAUrl)
+  );
+}
+
 function flatRootWithManySegments(context: PredicateContext): Suggestion {
   // A project using groups anywhere has adopted the convention, and an entry the project adopts is
   // not one to argue for. Measured: a real project keeps its groups below `app/[lang]`, so a
   // root-only check reported it as missing a convention it uses throughout.
   if (context.tree.nodes.some((node) => node.kind === "group")) return NO_MATCH;
   const appPath = context.project.appDirectory.path;
+  // Only a segment that serves a URL is one a group would organise. Measured: a real project keeps
+  // `components` and `lib` beside its routes, which hold no page and no route handler.
   const siblings = context.tree.nodes.filter(
-    (node) => dirname(node.directory) === appPath && node.kind !== "slot",
+    (node) => dirname(node.directory) === appPath && node.kind !== "slot" && servesAUrl(node),
   );
   return siblings.length < SEGMENTS_WANTING_A_GROUP
     ? NO_MATCH

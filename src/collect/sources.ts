@@ -239,6 +239,13 @@ export type GlobalAccess = {
   readonly path: string;
   /** Whether the chain is the target of an assignment rather than a value being read. */
   readonly assigned: boolean;
+  /**
+   * Whether a function around the access is a component or a hook: a name starting with a
+   * capital or with `use`, or an anonymous default export. A handler declared inside a component
+   * counts, since the component can call the hook and hand the handler its value. Outside any of
+   * them no hook can be called, so a hook is no alternative to the access.
+   */
+  readonly inComponentOrHook: boolean;
 };
 
 export type BodyRead = {
@@ -833,6 +840,30 @@ function requestParameterNames(source: ts.SourceFile): ReadonlySet<string> {
     }
   }
   return names;
+}
+
+/** A component's name or a hook's: where the rules of hooks let one be called. */
+const CAN_CALL_HOOKS = /^(?:[A-Z]|use[A-Z0-9]|\*default$)/;
+
+/**
+ * The name a function node is known by: its own, or the variable it is assigned to. An anonymous
+ * default export answers `*default`, since a client file's default export is its component. A
+ * function passed to a call, such as `memo(() => …)`, has no name here, and an access inside it
+ * keeps the scope around the call.
+ */
+function functionNameOf(node: ts.Node, parent: ts.Node | undefined): string | undefined {
+  if (ts.isFunctionDeclaration(node)) {
+    if (node.name !== undefined) return node.name.text;
+    return isDefaultExported(node) ? "*default" : undefined;
+  }
+  if (ts.isMethodDeclaration(node) && ts.isIdentifier(node.name)) return node.name.text;
+  if (!ts.isArrowFunction(node) && !ts.isFunctionExpression(node)) return undefined;
+  if (ts.isFunctionExpression(node) && node.name !== undefined) return node.name.text;
+  if (parent !== undefined && ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)) {
+    return parent.name.text;
+  }
+  if (parent !== undefined && ts.isExportAssignment(parent)) return "*default";
+  return undefined;
 }
 
 /** The types a request is written under. */
@@ -1526,7 +1557,20 @@ function parseFile(
   let extendedFetchCalls = 0;
   let plainFetchCalls = 0;
 
+  /** Whether any named function the walk is inside is a component or a hook. */
+  let inHookScope = false;
   const visit = (node: ts.Node, parent?: ts.Node): void => {
+    const name = functionNameOf(node, parent);
+    if (name === undefined) {
+      visitNode(node, parent);
+      return;
+    }
+    const outer = inHookScope;
+    inHookScope = outer || CAN_CALL_HOOKS.test(name);
+    visitNode(node, parent);
+    inHookScope = outer;
+  };
+  const visitNode = (node: ts.Node, parent?: ts.Node): void => {
     if (ts.isVariableDeclaration(node)) {
       const awaited = awaitedImportOf(node.initializer);
       if (awaited !== undefined) {
@@ -1634,7 +1678,11 @@ function parseFile(
       if (key !== undefined) environmentReads.add(key);
       const chain = chainOf(node, shadowedRoots);
       if (chain !== undefined)
-        globalAccess.push({ path: chain, assigned: isAssignedTo(node, parent) });
+        globalAccess.push({
+          path: chain,
+          assigned: isAssignedTo(node, parent),
+          inComponentOrHook: inHookScope,
+        });
       if (
         ts.isIdentifier(node.expression) &&
         node.expression.text === "process" &&

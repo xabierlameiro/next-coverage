@@ -233,6 +233,12 @@ function renderGroup(
           }
           continue;
         }
+        if (finding.kind === "exposed-testing-api") {
+          lines.push(
+            `        ${finding.option} ${paint("is true for every build, so any request with the testing cookie can hold request-time content back", DIM, options.colour)}`,
+          );
+          continue;
+        }
         if (finding.kind === "renamed-pair") {
           lines.push(
             `        ${finding.option} ${paint(`is set together with its former name ${finding.former}, which the config loader rejects`, DIM, options.colour)}`,

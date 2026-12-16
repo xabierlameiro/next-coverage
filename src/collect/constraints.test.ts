@@ -12,6 +12,7 @@ import {
   buildBundlerScope,
   buildConstraints,
   buildDefaultRestatements,
+  buildExposedTestingApi,
   buildFailingCombination,
   buildMissingModules,
   buildRedirectLoops,
@@ -2697,5 +2698,46 @@ describe("an option set under its current and former name", () => {
   it("should check nothing where the release guards no rename", () => {
     const config = configWith("export default {};");
     expect(buildRenamedPairs(config, [], entries).checked).toBe(0);
+  });
+});
+
+describe("the testing API on for every build", () => {
+  const configWith = (contents: string): NextConfigSource | undefined => {
+    const root = mkdtempSync(join(tmpdir(), "next-coverage-exposed-"));
+    writeFileSync(join(root, "next.config.ts"), contents);
+    return readNextConfig(root);
+  };
+  const entries = new Set(["config/next-config-js/exposeTestingApiInProductionBuild"]);
+
+  it("should report a literal true", () => {
+    const config = configWith(
+      "export default { cacheComponents: true, experimental: { exposeTestingApiInProductionBuild: true } };",
+    );
+    const report = buildExposedTestingApi(config, entries);
+    expect(report.findings.map((finding) => finding.kind)).toEqual(["exposed-testing-api"]);
+    expect(report.checked).toBe(1);
+  });
+
+  it("should say nothing where the value comes from the environment, as the page shows", () => {
+    const config = configWith(
+      "export default { experimental: { exposeTestingApiInProductionBuild: process.env.E2E === '1' } };",
+    );
+    const report = buildExposedTestingApi(config, entries);
+    expect(report.findings).toEqual([]);
+    expect(report.checked).toBe(1);
+  });
+
+  it("should name the option where it could not be read", () => {
+    const config = configWith("export default { experimental: { ...process.env.X } };");
+    const report = buildExposedTestingApi(config, entries);
+    expect(report.unread.map((reading) => reading.subject)).toEqual([
+      "experimental.exposeTestingApiInProductionBuild",
+    ]);
+    expect(report.checked).toBe(0);
+  });
+
+  it("should check nothing on a release that documents no testing API", () => {
+    const config = configWith("export default {};");
+    expect(buildExposedTestingApi(config, new Set()).checked).toBe(0);
   });
 });

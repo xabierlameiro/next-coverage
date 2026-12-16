@@ -119,6 +119,12 @@ export type SerialisedConstraint =
       readonly source: string;
     }
   | {
+      readonly kind: "exposed-testing-api";
+      readonly entry: string;
+      readonly option: string;
+      readonly source: string;
+    }
+  | {
       readonly kind: "renamed-pair";
       readonly entry: string;
       readonly option: string;
@@ -574,6 +580,13 @@ function serialiseConstraint(finding: ConstraintFinding): SerialisedConstraint {
           scope: setting.scope,
         })),
         running: finding.running,
+        source: finding.source,
+      };
+    case "exposed-testing-api":
+      return {
+        kind: "exposed-testing-api",
+        entry: finding.entry,
+        option: finding.option,
         source: finding.source,
       };
     case "renamed-pair":

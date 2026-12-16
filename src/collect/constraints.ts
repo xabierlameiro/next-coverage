@@ -257,7 +257,21 @@ export type RenamedPairFinding = {
   readonly source: string;
 };
 
+/**
+ * The testing API set to a literal `true`, so every production build carries it, the ones users
+ * are served included. Measured on 16.5.2: a build and start with the option on let any request
+ * carrying the `next-instant-navigation-testing` cookie hold request-time content back. The page
+ * asks for it to be kept to builds made for end-to-end tests.
+ */
+export type ExposedTestingApiFinding = {
+  readonly kind: "exposed-testing-api";
+  readonly entry: string;
+  readonly option: string;
+  readonly source: string;
+};
+
 export type ConstraintFinding =
+  | ExposedTestingApiFinding
   | RenamedPairFinding
   | SlotModeFinding
   | RestatesDefaultFinding
@@ -1723,4 +1737,50 @@ export function buildRenamedPairs(
     }
   }
   return { findings, checked: read > 0 ? 1 : 0, withoutEntry, unread };
+}
+
+/** The entry the exposed-testing-api constraint belongs to. */
+export const TESTING_API_ENTRY = "config/next-config-js/exposeTestingApiInProductionBuild";
+
+/**
+ * The testing API turned on for every build rather than for the test builds its page names. Only a
+ * literal `true` is that: a value computed from the environment is the page's own example, and
+ * which builds it is on for is not in the file.
+ */
+export function buildExposedTestingApi(
+  config: NextConfigSource | undefined,
+  entries: ReadonlySet<string>,
+): {
+  readonly findings: readonly ExposedTestingApiFinding[];
+  readonly checked: number;
+  readonly unread: readonly UnreadReading[];
+} {
+  if (config === undefined || !entries.has(TESTING_API_ENTRY)) {
+    return { findings: [], checked: 0, unread: [] };
+  }
+  const option = "experimental.exposeTestingApiInProductionBuild";
+  const presence = readFlagPresence(config, option);
+  if (presence.status !== "resolved") {
+    return {
+      findings: [],
+      checked: 0,
+      unread: [
+        {
+          subject: option,
+          reason: `'${option}' could not be read, so whether it is on for every build was not checked`,
+        },
+      ],
+    };
+  }
+  const value = readFlag(config, option);
+  if (value.status !== "resolved" || value.value !== true) {
+    return { findings: [], checked: 1, unread: [] };
+  }
+  return {
+    findings: [
+      { kind: "exposed-testing-api", entry: TESTING_API_ENTRY, option, source: config.path },
+    ],
+    checked: 1,
+    unread: [],
+  };
 }

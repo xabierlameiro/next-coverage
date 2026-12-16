@@ -124,8 +124,10 @@ describe.skipIf(!FIXTURES.some(fixtureAvailable))("every referenced configuratio
       const { result } = okAnalysis(fixture);
       const [major = 0, minor = 0] = fixture.next.split(".").map(Number);
       const listsRemovals = major > 16 || (major === 16 && minor >= 4);
+      // The testing API has a page from 16.4 too, which adds the check that it is not on for
+      // every build.
       expect(result.constraintsChecked + result.constraintsUnread.length).toBe(
-        listsRemovals ? 16 : 15,
+        listsRemovals ? 17 : 15,
       );
     },
   );

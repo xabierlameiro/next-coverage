@@ -2718,8 +2718,8 @@ const PAGE_KEYS: Readonly<Record<string, readonly string[]>> = {
     "experimental.staticGenerationMaxConcurrency",
     "experimental.staticGenerationMinPagesPerWorker",
   ],
-  // Two, not three: 16.3.0 declares `turbopackSeedCacheFromWorktree` and no page names it, so it
-  // stays unreported — the surface is what the reference enumerates.
+  // Two, not three: `turbopackSeedCacheFromWorktree` has had its own page since 16.5.2, which
+  // reports it under its own name.
   turbopackFileSystemCache: [
     "experimental.turbopackFileSystemCacheForDev",
     "experimental.turbopackFileSystemCacheForBuild",
@@ -2816,6 +2816,29 @@ const EXAMINED_WITHOUT_A_CONDITION: Readonly<Record<string, PredicateSet["noSugg
       "off, so an unset option is already the state a would-apply would argue for; on 16.4 and " +
       "earlier it defaulted to off and the page named no situation that calls for it, and the " +
       "growth it answers is of a cache directory on the machine, which the scan does not read",
+  },
+  instrumentationInject: {
+    kind: "examined",
+    measuredAgainst: "16.5.2",
+    failed: "condition",
+    condition:
+      "a project that wants instrumentation it does not author, such as tracing supplied by a package",
+    outcome:
+      "the page addresses deployment adapters and config plugins, which append their own module, " +
+      "and tells application code to keep using the instrumentation file, which the instrumentation " +
+      "entry already answers; a package that supplies tracing names no module to inject, so there " +
+      "is no unset option for a would-apply to argue for",
+  },
+  turbopackSeedCacheFromWorktree: {
+    kind: "examined",
+    measuredAgainst: "16.5.2",
+    failed: "condition",
+    condition:
+      "a linked git worktree with no Turbopack cache of its own, building with the FileSystem cache on, which is the one case the page seeds",
+    outcome:
+      "the reading exists and answers the checkout rather than the project: a .git file marks the " +
+      "one worktree the scan runs in, while the same repository is a plain clone in CI and on " +
+      "other machines, so a suggestion would follow wherever the scan happened to run",
   },
   turbopackIgnoreIssue: {
     kind: "examined",

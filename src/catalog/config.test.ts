@@ -2724,6 +2724,35 @@ describe("the cache, expiry and request-handling family, reopened", () => {
     });
   });
 
+  describe.each([
+    [
+      "instrumentationInject",
+      "deployment adapters",
+      "export default { instrumentationInject: ['./lib/tracing.js'] };",
+    ],
+    [
+      "turbopackSeedCacheFromWorktree",
+      "answers the checkout",
+      "export default { experimental: { turbopackSeedCacheFromWorktree: true } };",
+    ],
+  ])("%s is examined against 16.5.2 and produces no condition", (option, outcome, config) => {
+    it("should record the refusal against the release that added its page", () => {
+      const predicates = configOptionPredicate(surface(idOf(option)));
+      const silence = predicates?.noSuggestion;
+      expect(silence?.kind).toBe("examined");
+      if (silence?.kind !== "examined") return;
+      expect(silence.measuredAgainst).toBe("16.5.2");
+      expect(silence.outcome).toContain(outcome);
+      expect(predicates?.wouldApplyStrict).toBeUndefined();
+    });
+
+    it("should report the option as used where the project sets it", () => {
+      const entry = surface(idOf(option));
+      const context = project({ "next.config.ts": config });
+      expect(configOptionPredicate(entry)?.detectUsed(context, entry).matched).toBe(true);
+    });
+  });
+
   describe("turbopackGc is examined and produces no condition", () => {
     it("should record that garbage collection is already on by default", () => {
       const predicates = configOptionPredicate(surface(idOf("turbopackGc")));

@@ -1309,7 +1309,7 @@ export function buildRouteInterceptions(
       });
     }
 
-    const covered = coveredRoutes(rules, served, folding, reach);
+    const covered = coveredRoutes(rules, served, folding, reach, basePath);
     routes.push(...covered.routes);
     unread.push(
       ...covered.unread.map((reason) => ({ subject: option, reason: `'${option}' ${reason}` })),
@@ -1353,6 +1353,23 @@ function unprefixedPath(
   return resolved(
     rule.source.startsWith(`${prefix}/`) ? rule.source.slice(prefix.length) : undefined,
   );
+}
+
+/**
+ * What a rule's source is matched after: `""` where it is matched as the routes are, or the
+ * `basePath` a rule with `basePath: false` has to spell out. Undefined where the `basePath` is not
+ * a string, which leaves the rule no route to name. Measured on 16.5.1 with `basePath: '/base'`:
+ * `basePath: false` sources `/:slug` left `/base/otra` serving its page, `/base/blog/:s` took
+ * `/base/blog/uno` and `/:path*` took every path; with no `basePath`, `/blog/:s` took `/blog/uno`.
+ */
+function unprefixedBase(
+  rule: RoutingRule,
+  basePath: Resolved<ConfigLiteral | undefined>,
+): Resolved<string | undefined> {
+  if (!rule.unprefixed) return resolved("");
+  if (basePath.status !== "resolved") return basePath;
+  if (basePath.value === undefined || basePath.value === "") return resolved("");
+  return resolved(typeof basePath.value === "string" ? basePath.value : undefined);
 }
 
 /** Phases applied before the static files: every redirect, and a rewrite in `beforeFiles`. */
@@ -1423,30 +1440,46 @@ function reachIntoRoutes(
  *
  * On 16.2.6 and 16.5.1 a redirect or `beforeFiles` rewrite runs before every route and an
  * `afterFiles` rewrite before the dynamic ones; `fallback` runs after both. A rule with a
- * condition takes only the requests meeting it, and a rule with `basePath: false` none of the
- * prefixed ones, so neither covers a route. A route a rewrite's destination may land in is still
- * reached through it.
+ * condition takes only the requests meeting it, so it covers no route, and a rule with `basePath:
+ * false` is matched against the whole URL, `basePath` included. A route a rewrite's destination
+ * may land in is still reached through it.
  */
 function coveredRoutes(
   rules: readonly RoutingRule[],
   served: ReadonlyMap<string, string>,
   folding: Resolved<boolean>,
   reach: Reach,
+  basePath: Resolved<ConfigLiteral | undefined>,
 ): { routes: { pattern: string; serves: string }[]; unread: string[] } {
   const routes: { pattern: string; serves: string }[] = [];
   const unread: string[] = [];
   const fold = folding.status === "resolved" && folding.value;
   for (const rule of rules) {
-    if (isPlainPath(rule.source) || rule.unprefixed) continue;
+    if (isPlainPath(rule.source)) continue;
     if (!beforeDynamicRoutes(rule.phase)) continue;
     const pattern = sourceSegments(rule.source);
     if (pattern === undefined) continue;
+    const prefix = unprefixedBase(rule, basePath);
+    if (prefix.status !== "resolved") {
+      unread.push(
+        `was not compared for ${rule.source}, which sets basePath: false, because 'basePath' could not be read (${prefix.reason})`,
+      );
+      continue;
+    }
+    if (prefix.value === undefined) continue;
     for (const [path, serves] of served) {
       const route = routeSegments(path);
       if (route === undefined) continue;
+      // Matched where the rule matches: under the basePath, or against the whole URL for a rule
+      // that sets `basePath: false`. The destination check below stays on the route's own path.
+      const matched =
+        prefix.value === ""
+          ? route
+          : routeSegments(path === "/" ? prefix.value : `${prefix.value}${path}`);
+      if (matched === undefined) continue;
       if (!beforeStaticFiles(rule.phase) && !isDynamic(route)) continue;
-      const exactly = covers(pattern, route, false);
-      if (!exactly && !covers(pattern, route, true)) continue;
+      const exactly = covers(pattern, matched, false);
+      if (!exactly && !covers(pattern, matched, true)) continue;
       if (!exactly && folding.status !== "resolved") {
         unread.push(
           `was not compared for ${rule.source} against ${path}, which it covers only without regard to case, because '${CASE_SENSITIVE_ROUTES}' could not be read (${folding.reason})`,

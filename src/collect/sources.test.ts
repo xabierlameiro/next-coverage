@@ -1532,3 +1532,26 @@ describe("a default export that only signals", () => {
     ).toBe(true);
   });
 });
+
+describe("the declarations holding a no-store fetch", () => {
+  const owners = (text: string) =>
+    scanSources(syntheticProject({ "lib/a.ts": text })).files[0]?.noStoreFetchOwners;
+
+  it("should name each declaration whose body holds one", () => {
+    expect(
+      owners(
+        [
+          "export function plain() { return fetch('/a'); }",
+          "export async function fresh() { return fetch('/b', { cache: 'no-store' }); }",
+          "export const later = () => fetch('/c', { cache: 'no-store' });",
+        ].join("\n"),
+      ),
+    ).toEqual(["fresh", "later"]);
+  });
+
+  it("should answer * for one outside a named declaration", () => {
+    expect(
+      owners("export default async function () { return fetch('/a', { cache: 'no-store' }); }"),
+    ).toEqual(["*"]);
+  });
+});

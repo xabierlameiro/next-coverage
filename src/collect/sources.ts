@@ -410,6 +410,14 @@ export type SourceFileRecord = {
    */
   readonly fetchCaches: readonly CallArgument[];
   /**
+   * The top-level declarations whose body holds a fetch with `cache: 'no-store'`, by declared name;
+   * `*` for one outside any named declaration, such as a default export or a top-level statement.
+   * What lets a condition ask whether the export another file imports is the one that fetches.
+   * Measured: hackerai's abuse page imports `abuseTurnstileConfig` from the module whose
+   * `verifyAbuseTurnstile`, called only by a route handler, holds the fetch.
+   */
+  readonly noStoreFetchOwners: readonly string[];
+  /**
    * String literals the file assigns to a `src` property. A web app manifest declares its icons
    * this way, and reading them here costs one branch of a walk that already happens.
    */
@@ -1947,6 +1955,7 @@ function parseFile(
     calls,
     fetchTags,
     fetchCaches,
+    noStoreFetchOwners: noStoreFetchOwnersOf(source),
     srcValues,
     userAgents,
     bodyReads,
@@ -2172,6 +2181,38 @@ function declaresTests(source: ts.SourceFile): boolean {
     const root = rootOf(expression.expression);
     return ts.isIdentifier(root) && TEST_RUNNER_CALLS.has(root.text);
   });
+}
+
+function noStoreFetchOwnersOf(source: ts.SourceFile): string[] {
+  const holdsOne = (node: ts.Node): boolean => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "fetch" &&
+      literalOf(fetchCacheOf(node)) === "no-store"
+    ) {
+      return true;
+    }
+    return ts.forEachChild(node, holdsOne) === true;
+  };
+  const owners = new Set<string>();
+  for (const statement of source.statements) {
+    if (
+      (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
+      statement.name &&
+      !isDefaultExported(statement)
+    ) {
+      if (holdsOne(statement)) owners.add(statement.name.text);
+    } else if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (!holdsOne(declaration)) continue;
+        owners.add(ts.isIdentifier(declaration.name) ? declaration.name.text : "*");
+      }
+    } else if (holdsOne(statement)) {
+      owners.add("*");
+    }
+  }
+  return [...owners].sort();
 }
 
 function topLevelUsesOf(source: ts.SourceFile): ReadonlyMap<string, readonly string[]> {

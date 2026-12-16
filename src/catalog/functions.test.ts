@@ -1194,6 +1194,37 @@ describe("the product abstentions, reopened", () => {
       expect(strictVerdict("functions/next-root-params", context)?.matched).toBe(true);
     });
 
+    const THREADED = {
+      "app/[lang]/page.tsx": [
+        "import { Panel } from '../../components/panel.js';",
+        "export default function P({ params }) { return <Panel params={params} />; }",
+      ].join("\n"),
+      "components/panel.tsx": [
+        "import { Inner } from './inner.js';",
+        "export function Panel({ params }) { return <Inner params={params} />; }",
+      ].join("\n"),
+    };
+
+    it("should say nothing where a root layout sits above the segment", () => {
+      // kana-dojo's shape: `app/layout.tsx` is the root layout, so `[locale]` below it is not a
+      // root parameter and `next/root-params` exports no getter for it.
+      const context = project({
+        ...THREADED,
+        "app/layout.tsx": "export default function L({ children }) { return children; }",
+        "components/inner.tsx": "export function Inner({ params }) { return params.lang; }",
+      });
+      expect(strictVerdict("functions/next-root-params", context)?.matched).toBe(false);
+    });
+
+    it("should say nothing where the reader is a client component", () => {
+      const context = project({
+        ...THREADED,
+        "components/inner.tsx":
+          "'use client';\nexport function Inner({ params }) { return params.lang; }",
+      });
+      expect(strictVerdict("functions/next-root-params", context)?.matched).toBe(false);
+    });
+
     it("should say nothing where the segment's own file reads the parameter", () => {
       const context = project({
         "app/[lang]/page.tsx": "export default function P({ params }) { return params.lang; }",
@@ -1535,6 +1566,34 @@ describe("a route parameter threaded down, read off the binding", () => {
         "  return params.toString();",
         "}",
       ].join("\n"),
+    });
+    expect(condition(context)?.matched).toBe(false);
+  });
+
+  it("should not follow a chain from a route with no dynamic segment", () => {
+    // tablecn's and easy-invoice-pdf's shape: a static route, and a helper below it reading a
+    // local that is also called `params`.
+    const context = project({
+      "app/doom/page.tsx": [
+        "import { Juego } from './juego';",
+        "export default function Page() { return <Juego modo='a' />; }",
+      ].join("\n"),
+      "app/doom/juego.tsx":
+        "'use client';\nimport { leer } from './leer';\nexport function Juego({ modo }) { return leer({ get: () => modo }); }",
+      "app/doom/leer.ts": "export function leer(params) { return params.get('res'); }",
+    });
+    expect(condition(context)?.matched).toBe(false);
+  });
+
+  it("should not follow a chain from a route handler", () => {
+    const context = project({
+      "app/[id]/route.ts": [
+        "import { registrar } from '../../lib/registrar';",
+        "export async function GET(req, { params }) { registrar(await params); return new Response(); }",
+      ].join("\n"),
+      "lib/registrar.ts":
+        "import { Ficha } from './ficha';\nexport function registrar(p) { return Ficha; }",
+      "lib/ficha.tsx": "'use client';\nexport function Ficha({ params }) { return params.id; }",
     });
     expect(condition(context)?.matched).toBe(false);
   });

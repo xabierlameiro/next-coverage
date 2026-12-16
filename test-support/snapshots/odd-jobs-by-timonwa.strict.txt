@@ -213,38 +213,9 @@ would-apply functions/use-offline
   src/app/layout.tsx
 would-apply functions/use-params
   src/app/(hub)/blog/[slug]/page.tsx → src/components/blog/post/index.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(hub)/blog/page.tsx → src/components/blog/index.tsx → src/components/ui/index.ts → src/components/ui/blocks/index.ts → src/components/ui/blocks/CopyButton/index.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
   src/app/(hub)/categories/[category]/page.tsx → src/components/categories/CategoryDetail.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(hub)/categories/page.tsx → src/components/categories/index.tsx → src/components/ui/index.ts → src/components/ui/blocks/index.ts → src/components/ui/blocks/CopyButton/index.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(hub)/layout.tsx → src/components/_shared/layout/index.ts → src/components/_shared/layout/ThemeToggle.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
   src/app/(hub)/newsletter/[slug]/page.tsx → src/components/newsletter/issue/index.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(hub)/newsletter/page.tsx → src/components/newsletter/index.tsx → src/components/ui/index.ts → src/components/ui/blocks/index.ts → src/components/ui/blocks/CopyButton/index.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(hub)/not-found.tsx → src/components/errors/not-found/index.tsx → src/components/_shared/layout/index.ts → src/components/_shared/layout/ThemeToggle.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(hub)/page.tsx → src/components/home/index.tsx → src/components/home/ToolsPreview.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
   src/app/(hub)/shop/[slug]/page.tsx → src/components/shop/product/index.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(hub)/shop/page.tsx → src/components/shop/index.tsx → src/components/ui/index.ts → src/components/ui/blocks/index.ts → src/components/ui/blocks/CopyButton/index.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(hub)/tools/page.tsx → src/components/tools/index.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/article-to-seo-meta/layout.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/article-to-seo-meta/page.tsx → src/components/tools/article-to-seo-meta/index.tsx → src/components/tools/article-to-seo-meta/SeoMetaTool.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/article-to-social-posts/layout.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/article-to-social-posts/page.tsx → src/components/tools/article-to-social-posts/index.tsx → src/components/tools/article-to-social-posts/SocialPostsSettingsDrawer.tsx → src/lib/config/social-posts-writer.ts → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/case-converter/layout.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/case-converter/page.tsx → src/components/tools/case-converter/index.tsx → src/components/_shared/page/index.ts → src/components/_shared/page/AiToolPage.tsx → src/components/_shared/layout/index.ts → src/components/_shared/layout/ThemeToggle.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/hash-generator/layout.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/hash-generator/page.tsx → src/components/tools/hash-generator/index.tsx → src/components/_shared/page/index.ts → src/components/_shared/page/AiToolPage.tsx → src/components/_shared/layout/index.ts → src/components/_shared/layout/ThemeToggle.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/lorem-ipsum/layout.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/lorem-ipsum/page.tsx → src/components/tools/lorem-ipsum/index.tsx → src/components/_shared/page/index.ts → src/components/_shared/page/AiToolPage.tsx → src/components/_shared/layout/index.ts → src/components/_shared/layout/ThemeToggle.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/reading-time/layout.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/reading-time/page.tsx → src/components/tools/reading-time/index.tsx → src/components/tools/reading-time/ReadingTimeTool.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/slug-generator/layout.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/slug-generator/page.tsx → src/components/tools/slug-generator/index.tsx → src/components/_shared/page/index.ts → src/components/_shared/page/AiToolPage.tsx → src/components/_shared/layout/index.ts → src/components/_shared/layout/ThemeToggle.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/svg-to-jsx/layout.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/svg-to-jsx/page.tsx → src/components/tools/svg-to-jsx/index.tsx → src/components/_shared/page/index.ts → src/components/_shared/page/AiToolPage.tsx → src/components/_shared/layout/index.ts → src/components/_shared/layout/ThemeToggle.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/word-counter/layout.tsx → src/components/_shared/tool/index.ts → src/components/_shared/tool/ShareBar.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/(tools)/word-counter/page.tsx → src/components/tools/word-counter/index.tsx → src/components/tools/word-counter/WordCounterTool.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/error.tsx → src/components/errors/error/index.tsx → src/components/_shared/layout/index.ts → src/components/_shared/layout/ThemeToggle.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/layout.tsx → src/components/_shared/layout/index.ts → src/components/_shared/layout/ThemeToggle.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
-  src/app/not-found.tsx → src/components/errors/not-found/index.tsx → src/components/_shared/layout/index.ts → src/components/_shared/layout/ThemeToggle.tsx → src/lib/hooks/index.ts → src/lib/hooks/use-seo-meta-tool.ts
 used functions/use-pathname (7)
 would-apply functions/use-report-web-vitals
   src/app/layout.tsx

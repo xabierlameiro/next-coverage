@@ -338,6 +338,15 @@ export type SourceFileRecord = {
    */
   readonly defaultExportAwaitsData: boolean;
   /**
+   * Whether the default export renders nothing and ends in a navigation signal: its body returns no
+   * value and its last statement calls `redirect`, `permanentRedirect`, `notFound`, `forbidden` or
+   * `unauthorized` from `next/navigation`. A page written so is a redirect or a 404 with a URL, and
+   * there is no output of it to prerender or to stream a fallback in front of. Measured: cali.so's
+   * `admin/login/page.tsx` awaits an owner check and redirects, and easy-invoice-pdf's catch-all
+   * only calls `notFound()`.
+   */
+  readonly defaultExportOnlySignals: boolean;
+  /**
    * Whether the file reads the request's cookies or headers some way other than `next/headers`:
    * `.cookies` or `.headers` on the request a handler, the proxy or the middleware receives, and
    * for cookies also `document.cookie` or an import of a cookie library. A response's headers
@@ -975,6 +984,44 @@ function isDefaultExported(node: ts.Node): boolean {
  * Whether an expression standing in for the default export is an async function. Only a function
  * written in place is read; an identifier resolves elsewhere and is left alone.
  */
+/** The functions of `next/navigation` that end a render by throwing what the framework catches. */
+export const NAVIGATION_SIGNALS: readonly string[] = [
+  "redirect",
+  "permanentRedirect",
+  "notFound",
+  "forbidden",
+  "unauthorized",
+];
+
+/**
+ * The name a function's body ends by calling, when the body returns no value: the shape of a page
+ * that only redirects or 404s. Nested functions are not read, since their returns are not the
+ * page's. An expression body is a value, so it answers nothing.
+ */
+function endingCallOf(fn: ts.Node): string | undefined {
+  const inner = ts.isParenthesizedExpression(fn) ? fn.expression : fn;
+  if (!ts.isFunctionLike(inner)) return undefined;
+  const body = (inner as ts.FunctionLikeDeclaration).body;
+  if (body === undefined || !ts.isBlock(body)) return undefined;
+  let returnsAValue = false;
+  const visit = (node: ts.Node): void => {
+    if (returnsAValue || ts.isFunctionLike(node)) return;
+    if (ts.isReturnStatement(node) && node.expression !== undefined) {
+      returnsAValue = true;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(body, visit);
+  if (returnsAValue) return undefined;
+  const last = body.statements[body.statements.length - 1];
+  if (last === undefined || !ts.isExpressionStatement(last)) return undefined;
+  let expression = last.expression;
+  if (ts.isAwaitExpression(expression)) expression = expression.expression;
+  if (!ts.isCallExpression(expression) || !ts.isIdentifier(expression.expression)) return undefined;
+  return expression.expression.text;
+}
+
 function isAsyncFunctionExpression(node: ts.Expression): boolean {
   // `export default (async function () {})` is the same declaration wrapped in parentheses.
   const inner = ts.isParenthesizedExpression(node) ? node.expression : node;
@@ -1577,6 +1624,7 @@ function parseFile(
   let hasDefaultExport = false;
   let hasAsyncDefaultExport = false;
   let defaultExportAwaitsData = false;
+  let defaultEndingCall: string | undefined;
   let extendedFetchCalls = 0;
   let plainFetchCalls = 0;
 
@@ -1636,6 +1684,7 @@ function parseFile(
       exportedTypeNames.push(node.name.text);
     } else if (ts.isExportAssignment(node)) {
       hasDefaultExport = true;
+      defaultEndingCall = endingCallOf(node.expression);
       if (isAsyncFunctionExpression(node.expression)) {
         hasAsyncDefaultExport = true;
         if (awaitsBeyondRouteProps(node.expression)) defaultExportAwaitsData = true;
@@ -1643,6 +1692,7 @@ function parseFile(
     } else if (ts.isFunctionDeclaration(node) && isExported(node)) {
       if (isDefaultExported(node) || !node.name) {
         hasDefaultExport = true;
+        defaultEndingCall = endingCallOf(node);
         if (hasModifier(node, ts.SyntaxKind.AsyncKeyword)) {
           hasAsyncDefaultExport = true;
           if (awaitsBeyondRouteProps(node)) defaultExportAwaitsData = true;
@@ -1860,6 +1910,14 @@ function parseFile(
   }
 
   const signal = signalOf(path, root, imports, isServiceWorker);
+  const defaultExportOnlySignals =
+    defaultEndingCall !== undefined &&
+    (imports.get("next/navigation") ?? []).some(
+      (binding) =>
+        !binding.typeOnly &&
+        binding.local === defaultEndingCall &&
+        NAVIGATION_SIGNALS.includes(binding.imported),
+    );
 
   const testsDeclared = declaresTests(source);
   return {
@@ -1880,6 +1938,7 @@ function parseFile(
     hasDefaultExport,
     hasAsyncDefaultExport,
     defaultExportAwaitsData,
+    defaultExportOnlySignals,
     extendedFetchCalls,
     plainFetchCalls,
     calledIdentifiers,

@@ -1487,3 +1487,48 @@ describe("which export of a module reaches what, and whether it declares tests",
     expect(recordOf("export function it() { return 1; }")?.declaresTests).toBe(false);
   });
 });
+
+describe("a default export that only signals", () => {
+  const onlySignals = (text: string) =>
+    scanSources(syntheticProject({ "app/page.tsx": text })).files[0]?.defaultExportOnlySignals;
+
+  it("should hold for a page that only calls notFound", () => {
+    expect(
+      onlySignals(
+        "import { notFound } from 'next/navigation';\nexport default function P() { notFound(); }\n",
+      ),
+    ).toBe(true);
+  });
+
+  it("should hold for an async page that checks and then redirects", () => {
+    expect(
+      onlySignals(
+        "import { redirect as go } from 'next/navigation';\nexport default async function P() {\n  await check();\n  go('/admin');\n}\n",
+      ),
+    ).toBe(true);
+  });
+
+  it("should not hold when the page returns a value on some path", () => {
+    expect(
+      onlySignals(
+        "import { redirect } from 'next/navigation';\nexport default async function P() {\n  if (await ok()) return <main />;\n  redirect('/');\n}\n",
+      ),
+    ).toBe(false);
+  });
+
+  it("should not hold when the last call is not a navigation signal", () => {
+    expect(
+      onlySignals(
+        "import { notFound } from 'next/navigation';\nfunction redirect() {}\nexport default function P() { redirect(); }\n",
+      ),
+    ).toBe(false);
+  });
+
+  it("should not read a return inside a function the page only declares", () => {
+    expect(
+      onlySignals(
+        "import { notFound } from 'next/navigation';\nexport default function P() {\n  const f = () => { return 1; };\n  notFound();\n}\n",
+      ),
+    ).toBe(true);
+  });
+});

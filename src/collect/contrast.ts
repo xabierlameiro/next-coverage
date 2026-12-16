@@ -211,6 +211,7 @@ export function buildContrast(
     tree,
     (file) => sources.byPath.get(file)?.exportedNames.includes("generateStaticParams") ?? true,
     (segment) => prerenderedSegments.has(segment),
+    (file) => sources.byPath.get(file)?.defaultExportOnlySignals === true,
   );
 
   findings.sort((a, b) => (a.route === b.route ? 0 : a.route < b.route ? -1 : 1));

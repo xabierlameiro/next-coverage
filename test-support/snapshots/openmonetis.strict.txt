@@ -316,7 +316,6 @@ not-evaluated functions/unauthorized
 not-evaluated functions/unstable_cache
 not-applicable functions/unstable_noStore
 would-apply functions/unstable_rethrow
-  src/app/api/transactions/installments/[seriesId]/anticipations/route.ts → src/shared/lib/auth/server.ts
   src/features/accounts/actions.ts → src/shared/lib/auth/server.ts
   src/features/budgets/actions.ts → src/shared/lib/auth/server.ts
   src/features/cards/actions.ts → src/shared/lib/auth/server.ts

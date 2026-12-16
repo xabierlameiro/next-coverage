@@ -297,6 +297,22 @@ export type SourceFileRecord = {
    */
   readonly calledUnderACatch: readonly string[];
   /**
+   * For each top-level declaration, the names it uses that the file binds at the top level: its
+   * imports and its other declarations. Exports are keyed by the name they export under when it
+   * is the declared one; an `export { a as b }` adds `b → [a]`.
+   *
+   * What lets a condition ask which export of a module reaches a call, rather than whether the
+   * module does. Measured: a catch around `getOwnerAccess` was reported because the same module's
+   * `requireOwnerPage` calls `forbidden()`.
+   */
+  readonly topLevelUses: ReadonlyMap<string, readonly string[]>;
+  /**
+   * Whether a top-level statement calls `describe`, `it` or `test`, which is what a test file is
+   * whatever it is named. Measured: sim names 568 suites `*.integration.ts`, and postiz names
+   * production components `mobile.integration.tsx`, so the suffix decides nothing.
+   */
+  readonly declaresTests: boolean;
+  /**
    * The literal value of an exported `const`, by name, when the initialiser is one. A computed
    * initialiser is left out rather than guessed at: a route segment config option is only worth
    * reading when the value is written where the file can be seen.
@@ -1837,6 +1853,7 @@ function parseFile(
 
   const signal = signalOf(path, root, imports, isServiceWorker);
 
+  const testsDeclared = declaresTests(source);
   return {
     path,
     fileDirectives,
@@ -1848,6 +1865,7 @@ function parseFile(
     exportedNames,
     exportedTypeNames,
     calledUnderACatch: [...calledUnderACatch].sort(),
+    topLevelUses: topLevelUsesOf(source),
     exportedLiterals,
     exportedConstants,
     exportedObjectKeys,
@@ -1888,7 +1906,8 @@ function parseFile(
           ),
         }
       : {}),
-    isTest: isTestFile(path),
+    isTest: isTestFile(path) || testsDeclared,
+    declaresTests: testsDeclared,
     ...(signal === undefined ? {} : { runsElsewhere: signal }),
     looksLikeAScript: readsProcessArgv || text.startsWith("#!"),
     readsCookies:
@@ -2066,6 +2085,78 @@ export function placedElsewhere(
   if (file.runsElsewhere !== undefined) return file.runsElsewhere;
   if (file.looksLikeAScript && !reachedByAConvention(file.path)) return "node-script";
   return undefined;
+}
+
+const TEST_RUNNER_CALLS = new Set(["describe", "it", "test"]);
+
+/** `describe(…)`, `test.each(…)(…)`, `it.skip(…)` as a statement of the file itself. */
+function declaresTests(source: ts.SourceFile): boolean {
+  const rootOf = (expression: ts.Expression): ts.Expression => {
+    if (ts.isCallExpression(expression)) return rootOf(expression.expression);
+    if (ts.isPropertyAccessExpression(expression)) return rootOf(expression.expression);
+    return expression;
+  };
+  return source.statements.some((statement) => {
+    if (!ts.isExpressionStatement(statement)) return false;
+    let expression = statement.expression;
+    if (ts.isAwaitExpression(expression)) expression = expression.expression;
+    if (!ts.isCallExpression(expression)) return false;
+    const root = rootOf(expression.expression);
+    return ts.isIdentifier(root) && TEST_RUNNER_CALLS.has(root.text);
+  });
+}
+
+function topLevelUsesOf(source: ts.SourceFile): ReadonlyMap<string, readonly string[]> {
+  const declared = new Map<string, ts.Node>();
+  const bound = new Set<string>();
+  for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      const clause = statement.importClause;
+      if (clause?.name) bound.add(clause.name.text);
+      const named = clause?.namedBindings;
+      if (named && ts.isNamespaceImport(named)) bound.add(named.name.text);
+      if (named && ts.isNamedImports(named)) {
+        for (const element of named.elements) bound.add(element.name.text);
+      }
+    } else if (
+      (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
+      statement.name
+    ) {
+      declared.set(statement.name.text, statement);
+    } else if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) declared.set(declaration.name.text, declaration);
+      }
+    }
+  }
+  for (const name of declared.keys()) bound.add(name);
+
+  const uses = new Map<string, readonly string[]>();
+  for (const [name, node] of declared) {
+    const found = new Set<string>();
+    const walk = (child: ts.Node): void => {
+      if (ts.isIdentifier(child) && child.text !== name && bound.has(child.text)) {
+        found.add(child.text);
+      }
+      ts.forEachChild(child, walk);
+    };
+    ts.forEachChild(node, walk);
+    uses.set(name, [...found].sort());
+  }
+  for (const statement of source.statements) {
+    if (
+      ts.isExportDeclaration(statement) &&
+      statement.moduleSpecifier === undefined &&
+      statement.exportClause &&
+      ts.isNamedExports(statement.exportClause)
+    ) {
+      for (const element of statement.exportClause.elements) {
+        const local = (element.propertyName ?? element.name).text;
+        if (element.name.text !== local) uses.set(element.name.text, [local]);
+      }
+    }
+  }
+  return uses;
 }
 
 export function productionFiles(index: SourceIndex): SourceFileRecord[] {

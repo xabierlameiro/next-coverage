@@ -309,7 +309,40 @@ function theCatchIsAroundTheCall(context: PredicateContext, chain: readonly stri
     if (reference.resolution.kind !== "internal" || reference.resolution.path !== nextPath)
       continue;
     for (const binding of catcher.imports.get(reference.specifier) ?? []) {
-      if (!binding.typeOnly && guarded.has(binding.local)) return true;
+      if (binding.typeOnly || !guarded.has(binding.local)) continue;
+      // Where the call lands in the thrower itself, the export called must be one that throws.
+      if (chain.length > 2 || exportReachesASignal(context, nextPath, binding.imported)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether an export of a module reaches a framework signal through the module's own declarations.
+ * An export the record cannot follow (a default, a re-export, a namespace) is taken to, so this
+ * only ever narrows what the module-wide reading reported.
+ */
+function exportReachesASignal(context: PredicateContext, path: string, exported: string): boolean {
+  const file = context.sources.byPath.get(path);
+  if (file === undefined || !file.topLevelUses.has(exported)) return true;
+  const navigation = (file.imports.get("next/navigation") ?? []).filter((b) => !b.typeOnly);
+  if (navigation.some((binding) => binding.imported === "*")) return true;
+  const signals = new Set(
+    navigation
+      .filter((binding) => SIGNAL_THROWERS.includes(binding.imported))
+      .map((binding) => binding.local),
+  );
+  const seen = new Set<string>();
+  const pending = [exported];
+  while (pending.length > 0) {
+    const name = pending.pop() as string;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    for (const used of file.topLevelUses.get(name) ?? []) {
+      if (signals.has(used)) return true;
+      pending.push(used);
     }
   }
   return false;

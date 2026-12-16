@@ -1,0 +1,62 @@
+{
+  "allangrds_check-imovel": {
+    "repo": "allangrds/check-imovel",
+    "commit": "46e6d82f2e646c67c8f4667f5aca63d54a3ce24f",
+    "app": "."
+  },
+  "overl0ad1ng_Penelope": {
+    "repo": "overl0ad1ng/Penelope",
+    "commit": "dfac9e73357b70edfdc37264d321e0bf17607502",
+    "app": "."
+  },
+  "minlulin_bobsolar": {
+    "repo": "minlulin/bobsolar",
+    "commit": "4f594291b2143017cfbbdcdfc73b1f258a7bbc60",
+    "app": "."
+  },
+  "DreambaseAI_skillsdocs": {
+    "repo": "DreambaseAI/skillsdocs",
+    "commit": "4b2841a85d2cd71d16c1060e053d1ae168e81692",
+    "app": "."
+  },
+  "flotiq_nextjs-starter-boilerplate": {
+    "repo": "flotiq/nextjs-starter-boilerplate",
+    "commit": "c856b3105e68532dcab066ab3ee583e696f4de61",
+    "app": "."
+  },
+  "YashM20_devfolio": {
+    "repo": "YashM20/devfolio",
+    "commit": "11d6684708af1c8129ccd8c5d1ff25234133838d",
+    "app": "."
+  },
+  "ewzxyh_ewzxyh": {
+    "repo": "ewzxyh/ewzxyh",
+    "commit": "da027f3b5d99fe00b9c95096ec7b30216b4c3657",
+    "app": "."
+  },
+  "Arindam200_Portfolio": {
+    "repo": "Arindam200/Portfolio",
+    "commit": "5f7d14ec8ef0dc0237791ecfe4d3a1d552c26b2b",
+    "app": "."
+  },
+  "DavidIlie_plexo": {
+    "repo": "DavidIlie/plexo",
+    "commit": "9445135d5cb8cc4cc74dc009b76b6fa7b4dd697d",
+    "app": "."
+  },
+  "karthiknitt_ai-saas-starter-kit": {
+    "repo": "karthiknitt/ai-saas-starter-kit",
+    "commit": "661f409b935671324f179387576c490e57fe35b5",
+    "app": "."
+  },
+  "haktantekin_hizliulasim": {
+    "repo": "haktantekin/hizliulasim",
+    "commit": "b4c9eee8e1ab2d1de6c621b0945c871fd6fb3250",
+    "app": "."
+  },
+  "mbeacom_openleague": {
+    "repo": "mbeacom/openleague",
+    "commit": "126de027f1e9bb74d63e8c33bf36b6017b72b579",
+    "app": "."
+  }
+}

@@ -457,6 +457,11 @@ export function pageUrls(tree: RouteTree): readonly string[] {
  * Dynamic pages that do not generate their params, split by whether a measurement has answered
  * for them.
  *
+ * A segment's params can come from its layout as well as its page: the layout's
+ * `generateStaticParams` runs for the segment and every page under it receives the result. Only the
+ * files of the page's own segment count. A layout further up generates the params of its own
+ * segment, not this one, so the page still renders on demand for every value it was not given.
+ *
  * `withdrawn` is what a build already settled: a route it prerendered is one where "this renders
  * on demand instead of being prerendered" is contradicted by the project's own output. `kept` is
  * what a report may still say. With no build every route is kept, which is why a condition reading
@@ -472,7 +477,7 @@ export type UnprerenderedDynamicPages = {
 
 export function dynamicPagesWithoutStaticParams(
   tree: RouteTree,
-  hasStaticParams: (pageFile: string) => boolean,
+  hasStaticParams: (conventionFile: string) => boolean,
   isPrerendered: (segment: string) => boolean,
 ): UnprerenderedDynamicPages {
   const kept: RouteNode[] = [];
@@ -485,7 +490,13 @@ export function dynamicPagesWithoutStaticParams(
       (convention) => convention.name === "page" && convention.skippedForFlag === undefined,
     );
     if (page === undefined) continue;
-    if (hasStaticParams(page.file)) continue;
+    const generated = node.conventions.some(
+      (convention) =>
+        (convention.name === "page" || convention.name === "layout") &&
+        convention.skippedForFlag === undefined &&
+        hasStaticParams(convention.file),
+    );
+    if (generated) continue;
     if (isPrerendered(node.directory)) withdrawn.push(node);
     else kept.push(node);
   }

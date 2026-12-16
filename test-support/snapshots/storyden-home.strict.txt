@@ -116,8 +116,7 @@ would-apply file-conventions/route-segment-config/dynamicParams
   src/app/docs-og/[...slug]/route.tsx
   src/app/docs/[...slug]/page.tsx
   src/app/llms.mdx/docs/[[...slug]]/route.ts
-would-apply file-conventions/route-segment-config/instant
-  src/app/layout.tsx
+not-evaluated file-conventions/route-segment-config/instant
 would-apply file-conventions/route-segment-config/maxDuration
   src/app/layout.tsx
 not-evaluated file-conventions/route-segment-config/preferredRegion

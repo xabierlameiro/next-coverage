@@ -61,7 +61,12 @@ export function routeSegmentConfigPredicate(entry: SurfaceEntry): PredicateSet |
     SEGMENT_CONDITION[symbol] ??
     (restatement === undefined
       ? undefined
-      : noRouteDeclares(symbol, restatement.note, restatement.gain));
+      : noRouteDeclares(
+          symbol,
+          restatement.note,
+          restatement.gain,
+          restatement.requiresCacheComponents === true,
+        ));
   if (condition !== undefined) {
     return {
       id: entry.id,
@@ -285,7 +290,9 @@ const SEGMENT_CONDITION: Readonly<Record<string, SuggestionPredicate>> = {
  * three it is not a judgement about the wording: a segment option is detected by one thing, so the
  * condition is the negation of the entry's own detection, and assembly holds them to the mark.
  */
-const SEGMENT_RESTATEMENTS: Readonly<Record<string, { note: string; gain: string }>> = {
+const SEGMENT_RESTATEMENTS: Readonly<
+  Record<string, { note: string; gain: string; requiresCacheComponents?: true }>
+> = {
   maxDuration: {
     note: "no route in this project sets a maximum duration",
     gain: "the option raises the ceiling a route may run to, which the platform otherwise sets for it",
@@ -297,6 +304,8 @@ const SEGMENT_RESTATEMENTS: Readonly<Record<string, { note: string; gain: string
   instant: {
     note: "no route in this project states what a navigation into it should feel like",
     gain: "the option makes the framework surface the code that would keep a navigation from updating the UI immediately",
+    // Its page: "The `instant` export only works when `cacheComponents` is enabled."
+    requiresCacheComponents: true,
   },
 };
 
@@ -308,8 +317,14 @@ function rootLayoutOf(context: PredicateContext): string | undefined {
 }
 
 /** The condition for a segment option nobody declares: the entry's own detection, inverted. */
-function noRouteDeclares(symbol: string, note: string, gain: string): SuggestionPredicate {
+function noRouteDeclares(
+  symbol: string,
+  note: string,
+  gain: string,
+  requiresCacheComponents = false,
+): SuggestionPredicate {
   return (context): Suggestion => {
+    if (requiresCacheComponents && !context.isFlagEnabled("cacheComponents")) return NO_MATCH;
     const routes = conventionFilePaths(context);
     const declared = context.sources.files.some(
       (file) => routes.has(file.path) && file.exportedNames.includes(symbol),

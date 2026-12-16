@@ -539,9 +539,14 @@ function absentEverywhere(
   symbol: string,
   note: string,
   gain: string,
+  /** Another way a file does what the symbol does, which makes the note untrue just the same. */
+  readsOtherwise?: (file: SourceFileRecord) => boolean,
 ): SuggestionPredicate {
   return (context): Suggestion => {
     if (projectImports(context, module, symbol)) return NO_MATCH;
+    if (readsOtherwise !== undefined && productionFiles(context.sources).some(readsOtherwise)) {
+      return NO_MATCH;
+    }
     const root = rootLayoutFile(context);
     return root === undefined ? NO_MATCH : suggest([root], note, gain);
   };
@@ -1195,12 +1200,15 @@ const WOULD_APPLY_STRICT: Readonly<Record<string, SuggestionPredicate>> = {
     "cookies",
     "nothing in this project reads a cookie",
     "the function reads the request's cookies in a Server Component or a Route Handler, without the value being threaded down from a boundary",
+    // briOS reads them off the request in its route handlers, which the note said nothing does.
+    (file) => file.readsCookies,
   ),
   "functions/headers": absentEverywhere(
     "next/headers",
     "headers",
     "nothing in this project reads a request header",
     "the function reads the request's headers on the server, so a value the client cannot see is available where the page is rendered",
+    (file) => file.readsHeaders,
   ),
   "functions/draft-mode": absentEverywhere(
     "next/headers",

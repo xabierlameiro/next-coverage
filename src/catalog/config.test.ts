@@ -2588,6 +2588,48 @@ describe("the cache, expiry and request-handling family, reopened", () => {
       expect(strictVerdict("optimizePackageImports", context)?.matched).toBe(false);
     });
 
+    it("should say nothing about a subpath import beside a barrel entry", () => {
+      // The audit's case: `@anthropic-ai/sdk/helpers/zod` names one module, and the barrel read is
+      // the package root, which that import never goes through.
+      const context = withDependency(
+        {
+          "next.config.ts": "export default {};",
+          "node_modules/barril/helpers.js": "export function uno() { return 1; }",
+          "app/informes/page.tsx": [
+            "import { uno } from 'barril/helpers';",
+            "export default function P() { return uno(); }",
+          ].join("\n"),
+        },
+        "barril",
+        {},
+        ["export * from './uno.js';", "export * from './dos.js';"].join("\n"),
+      );
+      expect(strictVerdict("optimizePackageImports", context)?.matched).toBe(false);
+    });
+
+    it("should report a subpath the package exports as a barrel of its own", () => {
+      // `next-intl/server`'s shape: the subpath is the barrel, whatever the root holds.
+      const context = withDependency(
+        {
+          "next.config.ts": "export default {};",
+          "node_modules/barril/react.js": [
+            "export * from './uno.js';",
+            "export * from './dos.js';",
+          ].join("\n"),
+          "app/informes/page.tsx": [
+            "import { uno } from 'barril/react';",
+            "export default function P() { return uno(); }",
+          ].join("\n"),
+        },
+        "barril",
+        { exports: { ".": "./index.js", "./react": { import: "./react.js" } } },
+        "export function uno() { return 1; }",
+      );
+      const verdict = strictVerdict("optimizePackageImports", context);
+      expect(verdict?.matched).toBe(true);
+      expect(verdict?.note).toContain("barril/react");
+    });
+
     it("should say nothing about an entry module that is not a barrel", () => {
       const context = withDependency(
         {

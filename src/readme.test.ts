@@ -35,6 +35,7 @@ const SPELLED: Readonly<Record<string, number>> = {
   fifteen: 15,
   sixteen: 16,
   seventeen: 17,
+  eighteen: 18,
 };
 
 /** A misspelled word fails rather than parsing as nothing, which is why the map is explicit. */
@@ -67,9 +68,14 @@ describe("the figures the README states about constraints", () => {
     const configuration = spelled(
       /\*\*(\w+) read your configuration against the rest of your project\*\*/.exec(README)?.[1],
     );
+    const placement = spelled(/\*\*(\w+) reads? where your files sit\*\*/.exec(README)?.[1]);
     const versioned = spelled(/The last (\w+) need the versions in play/.exec(README)?.[1]);
-    for (const part of [total, defaults, configuration, versioned]) expect(part).toBeDefined();
-    expect((defaults ?? 0) + (configuration ?? 0) + (versioned ?? 0)).toBe(total);
+    for (const part of [total, defaults, configuration, placement, versioned]) {
+      expect(part).toBeDefined();
+    }
+    expect((defaults ?? 0) + (configuration ?? 0) + (placement ?? 0) + (versioned ?? 0)).toBe(
+      total,
+    );
   });
 });
 

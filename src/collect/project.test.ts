@@ -145,6 +145,36 @@ describe("the bundler the project's scripts declare", () => {
     expect([...bundlers.value].sort()).toEqual(["turbopack", "webpack"]);
   });
 
+  /**
+   * jqlang/playground builds and develops with `--webpack` and starts with `next start`, which was
+   * read as the default and put Turbopack among its bundlers. A start serves what the build made.
+   */
+  it("should not read a start as picking a bundler", () => {
+    const bundlers = projectWith({
+      dev: "next dev --webpack",
+      build: "npm run openapi && next build --webpack",
+      start: "next start",
+    });
+    if (bundlers.status !== "resolved") throw new Error("expected a reading");
+    expect([...bundlers.value]).toEqual(["webpack"]);
+  });
+
+  it("should read each command of a chained script on its own", () => {
+    const bundlers = projectWith({ preview: "next build --webpack && next start -p 3000" });
+    if (bundlers.status !== "resolved") throw new Error("expected a reading");
+    expect([...bundlers.value]).toEqual(["webpack"]);
+  });
+
+  it("should read the CLI with no subcommand as the dev server", () => {
+    const bundlers = projectWith({ dev: "next" });
+    if (bundlers.status !== "resolved") throw new Error("expected a reading");
+    expect([...bundlers.value]).toEqual(["turbopack"]);
+  });
+
+  it("should resolve nothing where the only invocation serves or lints", () => {
+    expect(projectWith({ start: "next start", lint: "next lint" }).status).toBe("unresolved");
+  });
+
   it("should resolve nothing where no script invokes the CLI", () => {
     // Saying nothing about how it is built is not saying it uses the default.
     expect(projectWith({ test: "vitest run" }).status).toBe("unresolved");

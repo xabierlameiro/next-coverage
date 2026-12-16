@@ -11,7 +11,13 @@ import {
   readRoutingRules,
   type UnreadPhase,
 } from "./config.js";
-import { proxyFiles, rootEntryFiles } from "./conventions.js";
+import {
+  type EntryFileKind,
+  type EntryPlacement,
+  entryFilesOf,
+  offLevelEntryFiles,
+  proxyFiles,
+} from "./conventions.js";
 import type { FrameworkDefaults, RenamedOption } from "./defaults.js";
 import type { RemovedOption } from "./docs.js";
 import type { ModuleGraph } from "./graph.js";
@@ -270,7 +276,24 @@ export type ExposedTestingApiFinding = {
   readonly source: string;
 };
 
+/**
+ * A proxy, middleware or instrumentation file outside the directory beside the app directory, where
+ * the pages place it. Measured on 16.2.6 and 16.5.2, building and starting a project with the file
+ * at the root beside `src/app` and in `src` beside a root `app`: webpack loads none of the three
+ * there, and Turbopack loads the middleware and the instrumentation hook but not the proxy.
+ */
+export type OffLevelFileFinding = {
+  readonly kind: "off-level-file";
+  readonly entry: string;
+  /** The file, which is also the source the finding is cited at. */
+  readonly source: string;
+  /** Where the pages place it, as a path under the project root; empty for the root itself. */
+  readonly level: string;
+  readonly readByTurbopack: boolean;
+};
+
 export type ConstraintFinding =
+  | OffLevelFileFinding
   | ExposedTestingApiFinding
   | RenamedPairFinding
   | SlotModeFinding
@@ -893,8 +916,7 @@ export const PROXY_BODY_ENTRY = "config/next-config-js/proxyClientMaxBodySize";
  */
 export function buildAbsentPrerequisite(
   config: NextConfigSource | undefined,
-  root: string,
-  pageExtensions: Resolved<readonly string[]>,
+  placement: EntryPlacement,
 ): { readonly findings: readonly AbsentPrerequisiteFinding[]; readonly checked: number } {
   if (config === undefined) return { findings: [], checked: 0 };
 
@@ -906,7 +928,11 @@ export function buildAbsentPrerequisite(
     return found.status === "resolved" && found.value;
   });
   if (!configured) return { findings: [], checked: 1 };
-  if (proxyFiles(pageExtensions).some((segments) => existsSync(join(root, ...segments)))) {
+  if (
+    proxyFiles(placement.pageExtensions, placement.level).some((segments) =>
+      existsSync(join(placement.root, ...segments)),
+    )
+  ) {
     return { findings: [], checked: 1 };
   }
 
@@ -1237,7 +1263,7 @@ export function buildRouteInterceptions(
   config: NextConfigSource | undefined,
   tree: RouteTree,
   /** Where to look for a proxy, which can send a request to a route no rule leaves reachable. */
-  entry?: { readonly root: string; readonly pageExtensions: Resolved<readonly string[]> },
+  entry?: EntryPlacement,
 ): {
   readonly findings: readonly InterceptedRouteFinding[];
   readonly checked: number;
@@ -1424,16 +1450,11 @@ type Reach =
   | { readonly status: "known"; readonly destinations: readonly (readonly Segment[])[] }
   | { readonly status: "unknown"; readonly reason: string };
 
-function reachIntoRoutes(
-  config: NextConfigSource,
-  entry:
-    | { readonly root: string; readonly pageExtensions: Resolved<readonly string[]> }
-    | undefined,
-): Reach {
+function reachIntoRoutes(config: NextConfigSource, entry: EntryPlacement | undefined): Reach {
   if (
     entry !== undefined &&
-    rootEntryFiles(entry.pageExtensions)
-      .filter(([first, second]) => /^(proxy|middleware)\./.test(second ?? first ?? ""))
+    (["proxy", "middleware"] as const)
+      .flatMap((kind) => entryFilesOf(kind, entry.pageExtensions, entry.level, entry.turbopack))
       .some((segments) => existsSync(join(entry.root, ...segments)))
   ) {
     return { status: "unknown", reason: "a proxy can rewrite a request to it" };
@@ -1783,4 +1804,39 @@ export function buildExposedTestingApi(
     checked: 1,
     unread: [],
   };
+}
+
+/** The entry each file the framework loads on its own belongs to. */
+export const OFF_LEVEL_ENTRIES: Readonly<Record<EntryFileKind, string>> = {
+  proxy: "file-conventions/proxy",
+  middleware: "file-conventions/middleware",
+  instrumentation: "file-conventions/instrumentation",
+};
+
+/**
+ * Files of the three kinds that sit where the pages do not place them. A filesystem reading, so it
+ * is always made where the release documents any of the three, and counts as checked once.
+ */
+export function buildOffLevelFiles(
+  placement: EntryPlacement,
+  entries: ReadonlySet<string>,
+): { readonly findings: readonly OffLevelFileFinding[]; readonly checked: number } {
+  const documented = (kind: EntryFileKind) => entries.has(OFF_LEVEL_ENTRIES[kind]);
+  if (!(Object.keys(OFF_LEVEL_ENTRIES) as EntryFileKind[]).some(documented)) {
+    return { findings: [], checked: 0 };
+  }
+  const findings = offLevelEntryFiles(placement.pageExtensions, placement.level)
+    .filter((candidate) => documented(candidate.kind))
+    .map((candidate) => ({ ...candidate, path: join(placement.root, ...candidate.segments) }))
+    .filter((candidate) => existsSync(candidate.path))
+    .map(
+      (candidate): OffLevelFileFinding => ({
+        kind: "off-level-file",
+        entry: OFF_LEVEL_ENTRIES[candidate.kind],
+        source: candidate.path,
+        level: placement.level.join("/"),
+        readByTurbopack: candidate.readByTurbopack,
+      }),
+    );
+  return { findings, checked: 1 };
 }

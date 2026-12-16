@@ -8,7 +8,7 @@ import {
   readPlaywrightConfig,
   readServerCommands,
 } from "../collect/config.js";
-import { proxyFiles } from "../collect/conventions.js";
+import { placementOf, proxyFiles } from "../collect/conventions.js";
 import {
   readCacheProfiles,
   readHtmlLimitedBots,
@@ -530,11 +530,9 @@ const RESOURCE_PRELOAD_APIS = [
 const REQUEST_NAMES = new Set(["request", "req"]);
 
 /** The proxy convention file this project has, where it has one. */
-function proxyConventionFile(
-  root: string,
-  pageExtensions: Resolved<readonly string[]>,
-): string | undefined {
-  for (const segments of proxyFiles(pageExtensions)) {
+function proxyConventionFile(project: PredicateContext["project"]): string | undefined {
+  const { root, pageExtensions, level } = placementOf(project);
+  for (const segments of proxyFiles(pageExtensions, level)) {
     const path = join(root, ...segments);
     if (existsSync(path)) return path;
   }
@@ -2558,7 +2556,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
     wouldApplyStrict: (context): Suggestion => {
       const paths = ["proxyClientMaxBodySize", "experimental.proxyClientMaxBodySize"];
       if (!isDefinitelyUnset(context, paths)) return NO_MATCH;
-      const proxy = proxyConventionFile(context.project.root, context.project.pageExtensions);
+      const proxy = proxyConventionFile(context.project);
       if (proxy === undefined) return NO_MATCH;
       const file = context.sources.byPath.get(proxy);
       if (file === undefined) return NO_MATCH;

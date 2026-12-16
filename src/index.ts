@@ -14,6 +14,7 @@ import {
   buildExposedTestingApi,
   buildFailingCombination,
   buildMissingModules,
+  buildOffLevelFiles,
   buildRedirectLoops,
   buildRemovedOptions,
   buildRenamedPairs,
@@ -22,6 +23,7 @@ import {
   buildUnprefixedAssets,
 } from "./collect/constraints.js";
 import { buildContrast } from "./collect/contrast.js";
+import { placementOf } from "./collect/conventions.js";
 import { readFrameworkDefaults, readRenamedOptions } from "./collect/defaults.js";
 import { deriveSurface, documentsInstruction, readRemovedOptions } from "./collect/docs.js";
 import { buildGraph } from "./collect/graph.js";
@@ -147,10 +149,10 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
     pagesByConfiguredKey(),
   );
   // Paths the configuration routes away from, which the project also serves a file at.
-  const interceptions = buildRouteInterceptions(project.config, tree, {
-    root: project.root,
-    pageExtensions: project.pageExtensions,
-  });
+  // Where Next.js reads the proxy, the middleware and the instrumentation hook from, which every
+  // reader of those files resolves the same way.
+  const placement = placementOf(project);
+  const interceptions = buildRouteInterceptions(project.config, tree, placement);
   // Redirects whose destination their own source matches, which loop on every request they take.
   const loops = buildRedirectLoops(project.config);
   // The one constraint whose source is an instruction rather than a default, so it is asked of the
@@ -172,7 +174,7 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
   // Segments still exporting a route segment config the configured option removed.
   const removed = buildSegmentConfigRemoved(project.config, tree, sources);
   // An option whose page names a prerequisite this project does not have.
-  const absent = buildAbsentPrerequisite(project.config, project.root, project.pageExtensions);
+  const absent = buildAbsentPrerequisite(project.config, placement);
   // Options the project still sets that an upgrade guide of the installed release lists as removed.
   const removedOptions = buildRemovedOptions(
     project.config,
@@ -190,8 +192,14 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
     project.config,
     new Set(catalog.entries.map((entry) => entry.surface.id)),
   );
+  // Files the framework loads on its own, kept where the pages do not place them.
+  const offLevel = buildOffLevelFiles(
+    placement,
+    new Set(catalog.entries.map((entry) => entry.surface.id)),
+  );
   const constraints = {
     findings: [
+      ...offLevel.findings,
       ...exposed.findings,
       ...renamed.findings,
       ...slotModes.findings,
@@ -218,7 +226,8 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
       absent.checked +
       removedOptions.checked +
       renamed.checked +
-      exposed.checked,
+      exposed.checked +
+      offLevel.checked,
     // Defaults the comparison walked past for having no entry to report against. Stated rather
     // than dropped: the checked figure alone describes a narrower walk than the one that ran.
     withoutEntry: restatements.withoutEntry + renamed.withoutEntry,

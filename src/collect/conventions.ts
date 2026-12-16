@@ -3,6 +3,7 @@
  * for Next.js to honour them. Gating lives here so route discovery and the catalog
  * cannot disagree about whether a file counts.
  */
+import { dirname, relative, sep } from "node:path";
 import { DEFAULT_PAGE_EXTENSIONS, type Resolved } from "../types.js";
 
 export const ROUTE_CONVENTIONS = [
@@ -134,7 +135,51 @@ function extensionsOrDefault(pageExtensions: Resolved<readonly string[]>): reado
 }
 
 /**
- * Where a proxy file may sit, as path segments so a consumer joins them against the project root.
+ * The directory, as segments under the project root, where Next.js reads the files it loads on its
+ * own: the parent of the app directory, so `src` when the app is `src/app`. `next build` takes it
+ * as `join(pagesDir || appDir, '..')`, and `pages` and `app` must share a parent, so the app
+ * directory alone decides it.
+ */
+export type ConventionLevel = readonly string[];
+
+export function conventionLevel(root: string, appDirectory: string): ConventionLevel {
+  const parent = relative(root, dirname(appDirectory));
+  return parent === "" ? [] : parent.split(sep);
+}
+
+/** The other place a project puts these files: `src` beside a root app, the root beside `src/app`. */
+function otherLevel(level: ConventionLevel): ConventionLevel {
+  return level.length === 0 ? ["src"] : [];
+}
+
+/** The files Next.js loads from the convention level, outside the route tree. */
+export type EntryFileKind = "proxy" | "middleware" | "instrumentation";
+
+const ENTRY_FILE_KINDS: readonly EntryFileKind[] = ["proxy", "middleware", "instrumentation"];
+
+/**
+ * Whether Turbopack reads the file of this kind when it sits off the convention level. Measured on
+ * 16.5.2, building and starting a project with the file at the root beside `src/app`, and in `src`
+ * beside a root `app`: webpack reads none of the three there, and Turbopack runs the middleware and
+ * the instrumentation hook but not the proxy. The pages place all three beside the app directory.
+ */
+const TURBOPACK_READS_OFF_LEVEL: Readonly<Record<EntryFileKind, boolean>> = {
+  proxy: false,
+  middleware: true,
+  instrumentation: true,
+};
+
+function candidatesOf(
+  kind: EntryFileKind,
+  pageExtensions: Resolved<readonly string[]>,
+  level: ConventionLevel,
+): readonly (readonly string[])[] {
+  return extensionsOrDefault(pageExtensions).map((extension) => [...level, `${kind}.${extension}`]);
+}
+
+/**
+ * Where a proxy file may sit, as path segments so a consumer joins them against the project root:
+ * the convention level, and only there, since neither bundler reads a proxy anywhere else.
  *
  * Derived from the extensions the project resolves rather than named in advance, because Next.js
  * builds the same candidates by iterating `pageExtensions`: a list written here would be a second
@@ -148,30 +193,87 @@ function extensionsOrDefault(pageExtensions: Resolved<readonly string[]>): reado
  */
 export function proxyFiles(
   pageExtensions: Resolved<readonly string[]>,
+  level: ConventionLevel,
 ): readonly (readonly string[])[] {
-  return extensionsOrDefault(pageExtensions).flatMap((extension) => [
-    [`proxy.${extension}`],
-    ["src", `proxy.${extension}`],
-  ]);
+  return candidatesOf("proxy", pageExtensions, level);
 }
 
 /**
- * The files Next.js loads from the project root on its own, outside the route tree: the proxy, the
- * name it replaced, and the instrumentation hook. Derived like `proxyFiles` and for its reason.
+ * The files of one kind Next.js runs: those at the convention level, and, where the project builds
+ * with Turbopack, those off it that Turbopack reads anyway.
+ */
+export function entryFilesOf(
+  kind: EntryFileKind,
+  pageExtensions: Resolved<readonly string[]>,
+  level: ConventionLevel,
+  turbopack: boolean,
+): readonly (readonly string[])[] {
+  return [
+    ...candidatesOf(kind, pageExtensions, level),
+    ...(turbopack && TURBOPACK_READS_OFF_LEVEL[kind]
+      ? candidatesOf(kind, pageExtensions, otherLevel(level))
+      : []),
+  ];
+}
+
+/**
+ * The files Next.js loads on its own, outside the route tree: the proxy, the name it replaced, and
+ * the instrumentation hook. Derived like `proxyFiles` and for its reason.
  *
  * Read by selections asking whether the framework runs a file at all. A candidate the project does
  * not have costs nothing there, and one missing from this list would drop what it imports.
  */
 export function rootEntryFiles(
   pageExtensions: Resolved<readonly string[]>,
+  level: ConventionLevel,
+  turbopack: boolean,
 ): readonly (readonly string[])[] {
-  return [
-    ...proxyFiles(pageExtensions),
-    ...extensionsOrDefault(pageExtensions).flatMap((extension) =>
-      ["middleware", "instrumentation"].flatMap((name) => [
-        [`${name}.${extension}`],
-        ["src", `${name}.${extension}`],
-      ]),
-    ),
-  ];
+  return ENTRY_FILE_KINDS.flatMap((kind) => entryFilesOf(kind, pageExtensions, level, turbopack));
+}
+
+/** A candidate off the convention level, with whether Turbopack reads it there. */
+export type OffLevelCandidate = {
+  readonly kind: EntryFileKind;
+  readonly segments: readonly string[];
+  readonly readByTurbopack: boolean;
+};
+
+export function offLevelEntryFiles(
+  pageExtensions: Resolved<readonly string[]>,
+  level: ConventionLevel,
+): readonly OffLevelCandidate[] {
+  return ENTRY_FILE_KINDS.flatMap((kind) =>
+    candidatesOf(kind, pageExtensions, otherLevel(level)).map((segments) => ({
+      kind,
+      segments,
+      readByTurbopack: TURBOPACK_READS_OFF_LEVEL[kind],
+    })),
+  );
+}
+
+/** What every reader of these files needs to know about a project to resolve them the same way. */
+export type EntryPlacement = {
+  readonly root: string;
+  readonly pageExtensions: Resolved<readonly string[]>;
+  readonly level: ConventionLevel;
+  readonly turbopack: boolean;
+};
+
+export function placementOf(project: {
+  readonly root: string;
+  readonly appDirectory: { readonly path: string };
+  readonly pageExtensions: Resolved<readonly string[]>;
+  readonly bundlers: Resolved<ReadonlySet<string>>;
+}): EntryPlacement {
+  return {
+    root: project.root,
+    pageExtensions: project.pageExtensions,
+    level: conventionLevel(project.root, project.appDirectory.path),
+    turbopack: buildsWithTurbopack(project.bundlers),
+  };
+}
+
+/** Whether the project's scripts build with Turbopack, which is what reads some files off level. */
+export function buildsWithTurbopack(bundlers: Resolved<ReadonlySet<string>>): boolean {
+  return bundlers.status === "resolved" && bundlers.value.has("turbopack");
 }

@@ -445,6 +445,8 @@ function directivesWithoutReasonFor(id: string, boundary: BoundaryReport) {
  * under that entry rather than in a channel of its own with no context.
  */
 const CONSTRAINT_NOTES = {
+  "exposed-testing-api":
+    "the page keeps this to builds made for end-to-end tests, and a literal true puts it in every production build",
   "renamed-pair":
     "this option is set under its current name and its former one, and the config loader stops next build when both are",
   "slot-mode":

@@ -11,6 +11,7 @@ import {
   buildBundlerScope,
   buildConstraints,
   buildDefaultRestatements,
+  buildExposedTestingApi,
   buildFailingCombination,
   buildMissingModules,
   buildRedirectLoops,
@@ -184,8 +185,14 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
     readRenamedOptions(project.installedNext),
     new Set(catalog.entries.map((entry) => entry.surface.id)),
   );
+  // The testing API set on for every build, the ones users are served included.
+  const exposed = buildExposedTestingApi(
+    project.config,
+    new Set(catalog.entries.map((entry) => entry.surface.id)),
+  );
   const constraints = {
     findings: [
+      ...exposed.findings,
       ...renamed.findings,
       ...slotModes.findings,
       ...restatements.findings,
@@ -210,7 +217,8 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
       removed.checked +
       absent.checked +
       removedOptions.checked +
-      renamed.checked,
+      renamed.checked +
+      exposed.checked,
     // Defaults the comparison walked past for having no entry to report against. Stated rather
     // than dropped: the checked figure alone describes a narrower walk than the one that ran.
     withoutEntry: restatements.withoutEntry + renamed.withoutEntry,
@@ -229,6 +237,7 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
       ...removed.unread,
       ...removedOptions.unread,
       ...renamed.unread,
+      ...exposed.unread,
     ],
     removedOptions: removedOptions.findings,
   };

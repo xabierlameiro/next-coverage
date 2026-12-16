@@ -34,6 +34,7 @@ const SPELLED: Readonly<Record<string, number>> = {
   fourteen: 14,
   fifteen: 15,
   sixteen: 16,
+  seventeen: 17,
 };
 
 /** A misspelled word fails rather than parsing as nothing, which is why the map is explicit. */

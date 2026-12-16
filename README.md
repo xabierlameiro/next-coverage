@@ -40,22 +40,22 @@ Beside the buckets, and not a fourth one, sit channels that hang off an entry wi
 **Documented constraints your code contradicts.** An API can be used and still have one of its
 documented rules broken. The finding reports what the framework does as a result, never that the
 code is wrong, and the report states how many constraints it checked even when none is contradicted.
-**Sixteen are checked today.** A check counts only where the thing it compares against could be
+**Seventeen are checked today.** A check counts only where the thing it compares against could be
 read, so a lower figure comes with what could not be read and why.
 
-The sixteen fall into twelve kinds of finding. **Four read what the installed Next.js applies to
+The seventeen fall into thirteen kinds of finding. **Four read what the installed Next.js applies to
 every project whether or not the configuration says so**: the packages it already optimizes imports
 for, the ones it already treats as server-external, the ones it already transpiles, and the value it
 gives an option you did not set. They report where your configuration says the same thing again.
 That is not advice to delete the line: a project may pin a value against a release that changes it.
 
-**Eight read your configuration against the rest of your project**: a path, or every path of a
+**Nine read your configuration against the rest of your project**: a path, or every path of a
 route, that `redirects` or `rewrites` takes before a file answers there (one check each), a redirect whose
 destination its own source matches again, a module the configuration names and the project does
 not provide, an option whose scope is a bundler your scripts do not run, an option whose documented
 prerequisite is absent, an image source written without the `basePath` the documentation asks you
-to prefix by hand, and a route segment still exporting a config that `cacheComponents` removes or
-does not accept.
+to prefix by hand, a route segment still exporting a config that `cacheComponents` removes or
+does not accept, and the end-to-end testing API turned on for every build rather than for test builds.
 
 The last four need the versions in play. **One is about rendering**: slots of one segment share a
 mode, so a static slot beside a dynamic one is not prerendered. **One is about a combination the

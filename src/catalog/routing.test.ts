@@ -635,6 +635,15 @@ describe("a streaming segment with no fallback", () => {
     expect(wouldApply?.matched).toBe(false);
   });
 
+  // Measured on cali.so: `admin/login/page.tsx` awaits an owner check and redirects.
+  it("should say nothing about an async page that only redirects", () => {
+    const { wouldApply } = verdicts({
+      "app/login/page.tsx":
+        "import { redirect } from 'next/navigation';\nexport default async function Page() {\n  await check();\n  redirect('/admin');\n}\n",
+    });
+    expect(wouldApply?.matched).toBe(false);
+  });
+
   // With nothing to await there is no interval a fallback could fill.
   it("should say nothing about a synchronous page", () => {
     const { wouldApply } = verdicts({ "app/feed/page.tsx": PAGE });

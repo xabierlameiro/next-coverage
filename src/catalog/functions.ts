@@ -214,6 +214,7 @@ function dynamicPagesWithoutStaticParams(context: PredicateContext): readonly Ro
     (file) =>
       context.sources.byPath.get(file)?.exportedNames.includes("generateStaticParams") ?? true,
     (segment) => prerendered.has(segment),
+    (file) => context.sources.byPath.get(file)?.defaultExportOnlySignals === true,
   ).kept;
 }
 

@@ -493,6 +493,19 @@ describe("single-file would-apply conditions", () => {
     expect(verdict?.matched).toBe(false);
   });
 
+  // Measured on easy-invoice-pdf: its `[[...rest]]` catch-all exists only to call notFound().
+  it("should not suggest generateStaticParams for a page that only calls notFound", () => {
+    const context = project({
+      "app/[[...rest]]/page.tsx":
+        "import { notFound } from 'next/navigation'\nexport default function P() { notFound() }\n",
+    });
+    const verdict = predicateFor("functions/generate-static-params").wouldApply?.(
+      context,
+      surface("functions/generate-static-params", "generateStaticParams"),
+    );
+    expect(verdict?.matched).toBe(false);
+  });
+
   it("should still suggest it for a deeper segment a parent layout does not generate", () => {
     const context = project({
       "app/[locale]/layout.tsx":

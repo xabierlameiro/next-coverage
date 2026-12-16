@@ -600,7 +600,10 @@ function uncaughtNotFoundInHelpers(context: PredicateContext): Suggestion {
 function asyncPages(context: PredicateContext): string[] {
   return filesFor(context, "page").filter((page) => {
     const source = context.sources.byPath.get(page);
-    return source?.defaultExportAwaitsData === true && !source.isTest;
+    // A page that only redirects or 404s renders nothing for a fallback to stand in front of.
+    return (
+      source?.defaultExportAwaitsData === true && !source.defaultExportOnlySignals && !source.isTest
+    );
   });
 }
 

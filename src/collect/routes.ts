@@ -479,6 +479,7 @@ export function dynamicPagesWithoutStaticParams(
   tree: RouteTree,
   hasStaticParams: (conventionFile: string) => boolean,
   isPrerendered: (segment: string) => boolean,
+  onlySignals: (pageFile: string) => boolean,
 ): UnprerenderedDynamicPages {
   const kept: RouteNode[] = [];
   const withdrawn: RouteNode[] = [];
@@ -490,6 +491,8 @@ export function dynamicPagesWithoutStaticParams(
       (convention) => convention.name === "page" && convention.skippedForFlag === undefined,
     );
     if (page === undefined) continue;
+    // A page that only redirects or 404s has no output to prerender for any params.
+    if (onlySignals(page.file)) continue;
     const generated = node.conventions.some(
       (convention) =>
         (convention.name === "page" || convention.name === "layout") &&

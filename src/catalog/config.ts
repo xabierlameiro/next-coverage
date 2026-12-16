@@ -6,6 +6,7 @@ import {
   readFlagList,
   readFlagPresence,
   readPlaywrightConfig,
+  readServerCommands,
 } from "../collect/config.js";
 import { proxyFiles } from "../collect/conventions.js";
 import {
@@ -2829,15 +2830,29 @@ const CONDITIONS_FOR_DERIVED_PAGES: Readonly<Record<string, SuggestionPredicate>
   // production server. A suite run against a deployed URL starts no server here and is not read.
   exposeTestingApiInProductionBuild: (context): Suggestion => {
     const configPath = context.project.config?.path;
-    if (configPath === undefined || !isEnabled(context, CACHE_COMPONENTS_PATHS)) return NO_MATCH;
+    if (configPath === undefined) return NO_MATCH;
+    // Measured on 16.5.2: the config loader throws when the option is on and cacheComponents is
+    // not, so next build stops before anything is tested. Only a literal true is read as on; one
+    // computed from the environment may be off in every build that runs.
+    if (
+      isEnabled(context, TESTING_API_PATHS) &&
+      isDefinitelyUnset(context, CACHE_COMPONENTS_PATHS)
+    ) {
+      return suggest(
+        [configPath],
+        "this option is set and cacheComponents is not, which makes next dev and next build throw at config validation",
+        "with cacheComponents enabled the option takes effect instead of stopping the build, which is what setting it was for",
+      );
+    }
+    if (!isEnabled(context, CACHE_COMPONENTS_PATHS)) return NO_MATCH;
     if (!isDefinitelyUnset(context, TESTING_API_PATHS)) return NO_MATCH;
     const tests = filesUsingInstant(context);
     if (tests.length === 0) return NO_MATCH;
     const playwright = readPlaywrightConfig(context.project.root);
-    const command = readFlag(playwright, "webServer.command");
-    if (playwright === undefined || command.status !== "resolved") return NO_MATCH;
-    if (typeof command.value !== "string") return NO_MATCH;
-    if (!startsProductionServer(command.value, manifestScripts(context.project.root))) {
+    const commands = readServerCommands(playwright);
+    if (playwright === undefined || commands.status !== "resolved") return NO_MATCH;
+    const scripts = manifestScripts(context.project.root);
+    if (!commands.value.some((command) => startsProductionServer(command, scripts))) {
       return NO_MATCH;
     }
     return suggest(

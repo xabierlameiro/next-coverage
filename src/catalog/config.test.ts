@@ -2737,6 +2737,52 @@ describe("the cache, expiry and request-handling family, reopened", () => {
       expect(suggested(files)?.matched).toBe(false);
     });
 
+    it("should read a server from a list of them", () => {
+      const files = {
+        ...base("next start"),
+        "playwright.config.ts":
+          'export default { webServer: [{ command: "node mock-api.js", port: 4000 }, { command: "pnpm start", port: 3000 }] };',
+        "package.json": JSON.stringify({ scripts: { start: "next start" } }),
+      };
+      expect(suggested(files)?.matched).toBe(true);
+    });
+
+    it("should read a command written as a template with a computed port", () => {
+      const files = {
+        ...base("next start"),
+        "playwright.config.ts":
+          "const PORT = 3000;\nexport default { webServer: { command: `pnpm build && pnpm start -p ${PORT}`, port: PORT } };",
+        "package.json": JSON.stringify({ scripts: { build: "next build", start: "next start" } }),
+      };
+      expect(suggested(files)?.matched).toBe(true);
+    });
+
+    it("should say nothing where the program itself is computed", () => {
+      const files = {
+        ...base("next start"),
+        "playwright.config.ts":
+          "const run = process.env.CI ? 'pnpm start' : 'pnpm dev';\nexport default { webServer: { command: `${run}` } };",
+      };
+      expect(suggested(files)?.matched).toBe(false);
+    });
+
+    it("should name the build failure where the option is on without cacheComponents", () => {
+      const found = suggested({
+        "next.config.ts":
+          "export default { experimental: { exposeTestingApiInProductionBuild: true } };",
+      });
+      expect(found?.matched).toBe(true);
+      expect(found?.note).toContain("throw at config validation");
+    });
+
+    it("should not claim the failure for a value computed from the environment", () => {
+      const found = suggested({
+        "next.config.ts":
+          "export default { experimental: { exposeTestingApiInProductionBuild: process.env.E2E === '1' } };",
+      });
+      expect(found?.matched).toBe(false);
+    });
+
     it("should say nothing where Playwright starts no server, as against a deployed URL", () => {
       const files = {
         ...base("next start"),

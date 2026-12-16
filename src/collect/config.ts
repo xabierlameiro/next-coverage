@@ -940,6 +940,51 @@ function walkTo(source: NextConfigSource | undefined, path: string): Resolved<Pa
   return resolved(undefined);
 }
 
+/**
+ * The text of a command written as a string or a template. A substitution becomes `$`: the readers
+ * of a command look for the program it runs, and a port or a flag computed at load time does not
+ * change which program that is, while a program computed at load time stays unread as `$`.
+ */
+function commandText(node: ts.Expression): string | undefined {
+  const expression = unwrapTypeSyntax(node);
+  if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) {
+    return expression.text;
+  }
+  if (ts.isTemplateExpression(expression)) {
+    const spans = expression.templateSpans.map((span) => `$${span.literal.text}`);
+    return expression.head.text + spans.join("");
+  }
+  return undefined;
+}
+
+/**
+ * The commands a Playwright config's `webServer` starts, whether it is one server or a list of
+ * them. Only the commands that could be read are returned: a reader asking whether any server is a
+ * production one has its answer from one readable command, and an unreadable one beside it does
+ * not take that away. Unresolved only where `webServer` itself could not be reached.
+ */
+export function readServerCommands(
+  source: NextConfigSource | undefined,
+): Resolved<readonly string[]> {
+  const found = walkTo(source, "webServer");
+  if (found === undefined) return resolved([]);
+  if (found.status === "unresolved") return unresolved(found.reason);
+  if (found.value === undefined) return resolved([]);
+  if (found.value === "opaque") return unresolved("'webServer' is a method or shorthand");
+  const value = unwrapTypeSyntax(found.value);
+  const servers = ts.isArrayLiteralExpression(value) ? [...value.elements] : [value];
+  const commands: string[] = [];
+  for (const server of servers) {
+    const object = unwrapTypeSyntax(server);
+    if (!ts.isObjectLiteralExpression(object)) continue;
+    const command = propertyNamed(object, "command");
+    if (command === undefined || typeof command === "string") continue;
+    const text = commandText(command);
+    if (text !== undefined) commands.push(text);
+  }
+  return resolved(commands);
+}
+
 export function readFlag(
   source: NextConfigSource | undefined,
   path: string,

@@ -1002,6 +1002,27 @@ describe("conventions argued from a project-wide absence", () => {
     expect(wouldApplyFor("file-conventions/route-groups", project(files)).matched).toBe(false);
   });
 
+  it("should count only the segments that serve a URL", () => {
+    // tablecn's shape: colocated `components` and `lib` beside the routes, holding no page.
+    const files: Record<string, string> = {
+      "app/components/button.tsx": "export function Button() { return null; }",
+      "app/lib/utils.ts": "export const x = 1;",
+    };
+    for (const name of SEGMENTS.slice(0, 7)) files[`app/${name}/page.tsx`] = PAGE;
+    expect(wouldApplyFor("file-conventions/route-groups", project(files)).matched).toBe(false);
+  });
+
+  it("should count a segment whose only route sits deeper, or is a handler", () => {
+    const files: Record<string, string> = {
+      "app/docs/guide/page.tsx": PAGE,
+      "app/api/health/route.ts": "export function GET() { return new Response('ok'); }",
+    };
+    for (const name of SEGMENTS.slice(0, 6)) files[`app/${name}/page.tsx`] = PAGE;
+    const suggestion = wouldApplyFor("file-conventions/route-groups", project(files));
+    expect(suggestion.matched).toBe(true);
+    expect(suggestion.evidence).toHaveLength(8);
+  });
+
   it("should not suggest a route group to a root with few segments", () => {
     const files: Record<string, string> = {};
     for (const name of SEGMENTS.slice(0, 3)) files[`app/${name}/page.tsx`] = PAGE;

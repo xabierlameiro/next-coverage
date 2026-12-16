@@ -154,8 +154,6 @@ not-evaluated functions/generate-metadata
 would-apply functions/generate-sitemaps
   src/app/sitemap.ts
 used functions/generate-static-params (1)
-  also would apply
-    src/app/[locale]/page.tsx
 not-evaluated functions/generate-viewport
 not-evaluated functions/headers
 not-evaluated functions/image-response

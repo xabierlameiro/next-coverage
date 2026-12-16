@@ -479,6 +479,34 @@ describe("single-file would-apply conditions", () => {
     );
     expect(verdict?.matched).toBe(true);
   });
+
+  it("should not suggest generateStaticParams where the segment's layout generates them", () => {
+    const context = project({
+      "app/[locale]/layout.tsx":
+        "export function generateStaticParams() { return [{ locale: 'en' }] }\nexport default function L({ children }) { return children }\n",
+      "app/[locale]/page.tsx": "export default function P() { return null }\n",
+    });
+    const verdict = predicateFor("functions/generate-static-params").wouldApply?.(
+      context,
+      surface("functions/generate-static-params", "generateStaticParams"),
+    );
+    expect(verdict?.matched).toBe(false);
+  });
+
+  it("should still suggest it for a deeper segment a parent layout does not generate", () => {
+    const context = project({
+      "app/[locale]/layout.tsx":
+        "export function generateStaticParams() { return [{ locale: 'en' }] }\nexport default function L({ children }) { return children }\n",
+      "app/[locale]/[slug]/page.tsx": "export default function P() { return null }\n",
+    });
+    const verdict = predicateFor("functions/generate-static-params").wouldApply?.(
+      context,
+      surface("functions/generate-static-params", "generateStaticParams"),
+    );
+    expect(verdict?.matched).toBe(true);
+    expect(verdict?.evidence).toHaveLength(1);
+    expect(verdict?.evidence?.[0]).toMatch(/app\/\[locale\]\/\[slug\]\/page\.tsx$/);
+  });
 });
 
 /**

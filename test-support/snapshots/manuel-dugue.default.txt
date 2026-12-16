@@ -167,8 +167,6 @@ not-evaluated functions/generate-image-metadata
 used functions/generate-metadata (6)
 not-evaluated functions/generate-sitemaps
 used functions/generate-static-params (2)
-  also would apply
-    app/[lang]/page.tsx
 not-evaluated functions/generate-viewport
 not-evaluated functions/headers
 used functions/image-response (3)

@@ -172,8 +172,6 @@ used functions/generate-metadata (6)
 would-apply functions/generate-sitemaps
   app/sitemap.ts
 used functions/generate-static-params (2)
-  also would apply
-    app/[lang]/page.tsx
 not-evaluated functions/generate-viewport
 not-evaluated functions/headers
 used functions/image-response (3)

@@ -67,8 +67,7 @@ not-evaluated config/next-config-js/turbopack
 not-evaluated config/next-config-js/turbopackFileSystemCache
 not-evaluated config/next-config-js/turbopackIgnoreIssue
 not-evaluated config/next-config-js/turbopackLocalPostcssConfig
-would-apply config/next-config-js/turbopackMemoryEviction
-  next.config.ts
+not-evaluated config/next-config-js/turbopackMemoryEviction
 not-evaluated config/next-config-js/turbopackRustReactCompiler
 used config/next-config-js/typedRoutes (1)
 not-evaluated config/next-config-js/typescript

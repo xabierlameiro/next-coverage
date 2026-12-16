@@ -218,23 +218,6 @@ function colocatedMatching(context: PredicateContext, pattern: RegExp): string[]
 }
 
 /**
- * The one thing a condition can say about an option whose objection is a measurement nobody here
- * can take: it is unset, and a script runs the bundler it configures, so the installed release's
- * default is what is in force. The wording is the point — the finding states the default rather
- * than claiming the project would be better off, because no evidence available says it would.
- */
-function defaultInForce(context: PredicateContext, what: string, where: string): Suggestion {
-  const configPath = context.project.config?.path;
-  if (configPath === undefined) return NO_MATCH;
-  if (!runsBundler(context, "turbopack")) return NO_MATCH;
-  return suggest(
-    [configPath],
-    `a script runs Turbopack, and ${what} is at the installed release's default`,
-    where,
-  );
-}
-
-/**
  * A versioned module that is a custom server and compresses: it reaches for the framework's own
  * programmatic entry and for a compression middleware in the same file. Both halves are required,
  * because a file importing `compression` alone is a middleware chain rather than a server, and one
@@ -2258,24 +2241,21 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
         ? match([configPath])
         : NO_MATCH;
     },
-    reopenedFrom: {
+    // Reopened once on a condition that could say only that the default is in force, which names
+    // nothing to change. Measured: every finding it made was judged misleading, because an unset
+    // experimental option at its default is not a gap. Its objection names a chunk-size
+    // measurement, and `RecordedWeights` carries first-load bytes by route and nothing about chunk
+    // boundaries, so the refusal stands.
+    noSuggestion: {
+      kind: "examined",
+      measuredAgainst: "16.5.1",
+      failed: "condition",
       condition: "a project whose client chunks the default thresholds size wrongly",
       outcome:
         "nothing in a source tree argues for a bundler setting — what this tool can say arrives " +
         "once the option is set, and it is whether the project's own scripts run a bundler the " +
         "page scopes it to, reported as a constraint",
     },
-    // This condition can say one thing and says only that: the option is unset while a script runs
-    // the bundler it configures, so the release's own thresholds are what size the chunks. It does
-    // not say the project would benefit. Nothing readable here could: the objection names a
-    // chunk-size measurement, and `RecordedWeights` carries first-load bytes by route and nothing
-    // about chunk boundaries.
-    wouldApplyStrict: (context): Suggestion =>
-      defaultInForce(
-        context,
-        "the chunker's thresholds",
-        "the option is where the sizes it merges and splits at are set",
-      ),
   },
   {
     id: "config/next-config-js/turbopackMemoryEviction",
@@ -2290,21 +2270,19 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
         ? match([configPath])
         : NO_MATCH;
     },
-    reopenedFrom: {
+    // The same history as the chunker above: the reopened condition only said `'auto'` was in
+    // force, which every audited finding called misleading. Its objection names a build's memory,
+    // which nothing this tool reads records anywhere.
+    noSuggestion: {
+      kind: "examined",
+      measuredAgainst: "16.5.1",
+      failed: "condition",
       condition: "a build whose memory the default eviction strategy serves badly",
       outcome:
         "nothing in a source tree argues for a bundler setting — what this tool can say arrives " +
         "once the option is set, and it is whether the project's own scripts run a bundler the " +
         "page scopes it to, reported as a constraint",
     },
-    // The same shape, and the same limit. Its objection names a build's memory, which nothing this
-    // tool reads records anywhere.
-    wouldApplyStrict: (context): Suggestion =>
-      defaultInForce(
-        context,
-        "when memory is reclaimed after a cache snapshot",
-        "the option is `'auto'` until it is written, and its page scopes the effect to a dev session with the filesystem cache on",
-      ),
   },
   {
     id: "config/next-config-js/turbopackLocalPostcssConfig",

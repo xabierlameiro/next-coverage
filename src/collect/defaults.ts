@@ -501,3 +501,28 @@ export function readHtmlLimitedBots(installed: InstalledNext | undefined): Resol
     return unresolved(`the HTML-limited-bot expression in ${HTML_BOTS} did not compile`);
   }
 }
+
+/** An option renamed with its former name still accepted, as the config loader pairs them. */
+export type RenamedOption = { readonly current: string; readonly former: string };
+
+/**
+ * The renamed options the config loader refuses to see under both names, read off the error it
+ * throws for each: "Config options `a` and `b` cannot be set at the same time". Read rather than
+ * listed, so a release renaming another option is covered by shipping its guard.
+ */
+export function renamedOptionPairs(raw: string | undefined): readonly RenamedOption[] {
+  if (raw === undefined) return [];
+  const pairs = new Map<string, RenamedOption>();
+  for (const found of raw.matchAll(
+    /Config options `([\w.]+)` and `([\w.]+)` cannot be set at the same time/g,
+  )) {
+    const [, current, former] = found;
+    if (current !== undefined && former !== undefined) pairs.set(current, { current, former });
+  }
+  return [...pairs.values()];
+}
+
+export function readRenamedOptions(installed: InstalledNext | undefined): readonly RenamedOption[] {
+  if (installed === undefined) return [];
+  return renamedOptionPairs(read(join(installed.realPath, CONFIG_LOADER)));
+}

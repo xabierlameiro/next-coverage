@@ -233,6 +233,12 @@ function renderGroup(
           }
           continue;
         }
+        if (finding.kind === "renamed-pair") {
+          lines.push(
+            `        ${finding.option} ${paint(`is set together with its former name ${finding.former}, which the config loader rejects`, DIM, options.colour)}`,
+          );
+          continue;
+        }
         if (finding.kind === "failing-combination") {
           // The setting, the version it meets, and what the page says happens. Not that the
           // configuration is wrong: a project mid-migration may be holding it knowingly.

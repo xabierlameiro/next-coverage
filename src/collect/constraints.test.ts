@@ -16,6 +16,7 @@ import {
   buildMissingModules,
   buildRedirectLoops,
   buildRemovedOptions,
+  buildRenamedPairs,
   buildRouteInterceptions,
   buildSegmentConfigRemoved,
   buildUnprefixedAssets,
@@ -2637,5 +2638,64 @@ describe("the options the installed release removed", () => {
       "experimental.viewTransition",
       "experimental.lockDistDir",
     ]);
+  });
+});
+
+describe("an option set under its current and former name", () => {
+  const configWith = (contents: string): NextConfigSource | undefined => {
+    const root = mkdtempSync(join(tmpdir(), "next-coverage-renamed-"));
+    writeFileSync(join(root, "next.config.ts"), contents);
+    return readNextConfig(root);
+  };
+  const pairs = [
+    { current: "skipProxyUrlNormalize", former: "skipMiddlewareUrlNormalize" },
+    { current: "experimental.proxyPrefetch", former: "experimental.middlewarePrefetch" },
+  ];
+  const entries = new Set(["config/next-config-js/skipProxyUrlNormalize"]);
+
+  it("should report both names set, whatever they hold", () => {
+    const config = configWith(
+      "export default { skipProxyUrlNormalize: false, skipMiddlewareUrlNormalize: false };",
+    );
+    const report = buildRenamedPairs(config, pairs, entries);
+    expect(report.findings).toEqual([
+      {
+        kind: "renamed-pair",
+        entry: "config/next-config-js/skipProxyUrlNormalize",
+        option: "skipProxyUrlNormalize",
+        former: "skipMiddlewareUrlNormalize",
+        source: config?.path,
+      },
+    ]);
+    expect(report.checked).toBe(1);
+  });
+
+  it("should say nothing where only one name is set", () => {
+    const config = configWith("export default { skipMiddlewareUrlNormalize: true };");
+    expect(buildRenamedPairs(config, pairs, entries).findings).toEqual([]);
+  });
+
+  it("should count a pair with no page apart rather than report it", () => {
+    const config = configWith(
+      "export default { experimental: { proxyPrefetch: 'flexible', middlewarePrefetch: 'strict' } };",
+    );
+    const report = buildRenamedPairs(config, pairs, entries);
+    expect(report.findings).toEqual([]);
+    expect(report.withoutEntry).toBe(1);
+  });
+
+  it("should name a pair it could not read", () => {
+    const config = configWith(
+      "export default { ...process.env.BASE, skipProxyUrlNormalize: true };",
+    );
+    const report = buildRenamedPairs(config, pairs, entries);
+    expect(report.findings).toEqual([]);
+    expect(report.unread.map((reading) => reading.subject)).toEqual(["skipProxyUrlNormalize"]);
+    expect(report.checked).toBe(0);
+  });
+
+  it("should check nothing where the release guards no rename", () => {
+    const config = configWith("export default {};");
+    expect(buildRenamedPairs(config, [], entries).checked).toBe(0);
   });
 });

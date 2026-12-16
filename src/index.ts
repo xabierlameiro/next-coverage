@@ -15,12 +15,13 @@ import {
   buildMissingModules,
   buildRedirectLoops,
   buildRemovedOptions,
+  buildRenamedPairs,
   buildRouteInterceptions,
   buildSegmentConfigRemoved,
   buildUnprefixedAssets,
 } from "./collect/constraints.js";
 import { buildContrast } from "./collect/contrast.js";
-import { readFrameworkDefaults } from "./collect/defaults.js";
+import { readFrameworkDefaults, readRenamedOptions } from "./collect/defaults.js";
 import { deriveSurface, documentsInstruction, readRemovedOptions } from "./collect/docs.js";
 import { buildGraph } from "./collect/graph.js";
 import { buildLedger } from "./collect/ledger.js";
@@ -177,8 +178,15 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
     readRemovedOptions(project.installedNext),
     project.installedNext?.version,
   );
+  // Options set under both their current and former name, which the config loader rejects.
+  const renamed = buildRenamedPairs(
+    project.config,
+    readRenamedOptions(project.installedNext),
+    new Set(catalog.entries.map((entry) => entry.surface.id)),
+  );
   const constraints = {
     findings: [
+      ...renamed.findings,
       ...slotModes.findings,
       ...restatements.findings,
       ...interceptions.findings,
@@ -201,10 +209,11 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
       failing.checked +
       removed.checked +
       absent.checked +
-      removedOptions.checked,
+      removedOptions.checked +
+      renamed.checked,
     // Defaults the comparison walked past for having no entry to report against. Stated rather
     // than dropped: the checked figure alone describes a narrower walk than the one that ran.
-    withoutEntry: restatements.withoutEntry,
+    withoutEntry: restatements.withoutEntry + renamed.withoutEntry,
     // Readings a check needed and could not make, with what the reader saw. Same rule as the line
     // above, applied to the other way the walk narrows: a reading nobody could make lowers the
     // checked figure, and a lower figure with no reason attached is indistinguishable from a
@@ -219,6 +228,7 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
       ...failing.unread,
       ...removed.unread,
       ...removedOptions.unread,
+      ...renamed.unread,
     ],
     removedOptions: removedOptions.findings,
   };

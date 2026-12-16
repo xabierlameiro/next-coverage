@@ -7,9 +7,11 @@ import {
   readHtmlLimitedBots,
   readOptimizedImports,
   readOptionDefaults,
+  readRenamedOptions,
   readServerExternals,
   readTranspiled,
   readWebVitals,
+  renamedOptionPairs,
   turbopackGcDefault,
 } from "./defaults.js";
 import { type InstalledNext, resolveInstalledNext } from "./project.js";
@@ -414,5 +416,32 @@ describe("the turbopackGc value an unset option gets", () => {
     const expected =
       major === 16 && minor >= 5 ? true : major === 16 && minor === 4 ? false : undefined;
     expect(defaults.value.get("experimental.turbopackGc")).toBe(expected);
+  });
+});
+
+describe("the renamed options the config loader guards", () => {
+  it("should read each pair off the error it throws", () => {
+    const raw = [
+      "throw new Error('Config options `experimental.proxyPrefetch` and `experimental.middlewarePrefetch` cannot be set at the same time.');",
+      "throw new Error('Config options `skipProxyUrlNormalize` and `skipMiddlewareUrlNormalize` cannot be set at the same time.');",
+    ].join("\n");
+    expect(renamedOptionPairs(raw)).toEqual([
+      { current: "experimental.proxyPrefetch", former: "experimental.middlewarePrefetch" },
+      { current: "skipProxyUrlNormalize", former: "skipMiddlewareUrlNormalize" },
+    ]);
+  });
+
+  it("should read nothing where there is no loader", () => {
+    expect(renamedOptionPairs(undefined)).toEqual([]);
+    expect(renamedOptionPairs("export {}")).toEqual([]);
+  });
+
+  it.each(available)("should find the proxy renames on $name", (fixture) => {
+    const pairs = readRenamedOptions(installedOf(fixture));
+    expect(pairs).toContainEqual({
+      current: "skipProxyUrlNormalize",
+      former: "skipMiddlewareUrlNormalize",
+    });
+    expect(pairs.length).toBeGreaterThanOrEqual(4);
   });
 });

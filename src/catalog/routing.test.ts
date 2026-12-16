@@ -17,6 +17,8 @@ function project(
   files: Record<string, string>,
   declaredPackages: ProjectContext["declaredPackages"] = resolved(new Set<string>()),
   isFlagEnabled: (flag: string) => boolean = () => true,
+  /** Where the app directory sits, which decides where Next.js reads the proxy and the hooks. */
+  app = "app",
 ): PredicateContext {
   const root = mkdtempSync(join(tmpdir(), "next-coverage-rsc-"));
   for (const [relativePath, contents] of Object.entries(files)) {
@@ -24,7 +26,7 @@ function project(
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, contents);
   }
-  const appDirectory = { path: join(root, "app") };
+  const appDirectory = { path: join(root, app) };
   mkdirSync(appDirectory.path, { recursive: true });
   const context: ProjectContext = {
     root,
@@ -203,12 +205,64 @@ describe("root file conventions", () => {
   it.each([["proxy.tsx"], ["src/proxy.tsx"], ["proxy.mjs"], ["src/proxy.jsx"]])(
     "should find the convention at %s, an extension the default set already names",
     (name) => {
-      const context = project({ [name]: "export function proxy() {}" });
+      const app = name.startsWith("src/") ? "src/app" : "app";
+      const context = project({ [name]: "export function proxy() {}" }, undefined, undefined, app);
       const verdict = predicateFor(PROXY).detectUsed(context, surface(PROXY));
       expect(verdict.matched).toBe(true);
       expect(verdict.evidence).toEqual([join(context.project.root, ...name.split("/"))]);
     },
   );
+
+  /**
+   * Measured on 16.2.6 and 16.5.2: beside `src/app`, a root proxy is read by neither bundler, and a
+   * root middleware or instrumentation hook only by Turbopack. jqlang/playground keeps its middleware
+   * at the root beside `src/app`, and storyden's home site its proxy.
+   */
+  it("should not take a proxy off the level Next.js reads for the convention in use", () => {
+    const context = project(
+      { "proxy.ts": "export function proxy() {}" },
+      undefined,
+      undefined,
+      "src/app",
+    );
+    expect(predicateFor(PROXY).detectUsed(context, surface(PROXY)).matched).toBe(false);
+  });
+
+  it("should take a middleware off the level where Turbopack builds, and not where webpack does", () => {
+    const files = { "middleware.ts": "export function middleware() {}" };
+    const turbopack = project(files, undefined, undefined, "src/app");
+    expect(predicateFor(MIDDLEWARE).detectUsed(turbopack, surface(MIDDLEWARE)).matched).toBe(true);
+    const webpack = project(files, undefined, undefined, "src/app");
+    const onWebpack = {
+      ...webpack,
+      project: { ...webpack.project, bundlers: resolved(new Set<Bundler>(["webpack"])) },
+    };
+    expect(predicateFor(MIDDLEWARE).detectUsed(onWebpack, surface(MIDDLEWARE)).matched).toBe(false);
+  });
+
+  /** Renamed where it stands, the root middleware beside `src/app` becomes a proxy nothing reads. */
+  it("should name the proxy's own place in the migration suggestion for a middleware off the level", () => {
+    const context = project(
+      { "middleware.ts": "export function middleware() {}" },
+      undefined,
+      undefined,
+      "src/app",
+    );
+    const nudge = predicateFor(PROXY).wouldApply?.(context, surface(PROXY));
+    expect(nudge?.matched).toBe(true);
+    expect(nudge?.gain).toContain("src/proxy.ts");
+  });
+
+  it("should keep the plain migration suggestion for a middleware at the level", () => {
+    const context = project(
+      { "src/middleware.ts": "export function middleware() {}" },
+      undefined,
+      undefined,
+      "src/app",
+    );
+    const nudge = predicateFor(PROXY).wouldApply?.(context, surface(PROXY));
+    expect(nudge?.gain).not.toContain("src/proxy.ts");
+  });
 
   /** A project's own list is the whole list: an extension it leaves out is one Next.js ignores. */
   it("should not find a proxy under an extension the project's own list omits", () => {

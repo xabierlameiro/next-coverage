@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import type { ConventionName } from "../collect/conventions.js";
-import { proxyFiles } from "../collect/conventions.js";
+import { type EntryFileKind, entryFilesOf, placementOf } from "../collect/conventions.js";
 import type { SurfaceEntry } from "../collect/docs.js";
 import { reaching } from "../collect/graph.js";
 import { attributeLiteral, isInternalPath } from "../collect/jsx.js";
@@ -411,6 +411,24 @@ function matchRootFile(context: PredicateContext, names: readonly string[]): Ver
 }
 
 /**
+ * The files of one kind the framework runs for this project: at the level beside the app
+ * directory, and off it only where Turbopack builds and reads that kind there. A file Next.js does
+ * not load is not the convention in use, whatever it is called; the constraint on placement names
+ * it instead.
+ */
+function runningEntryFiles(context: PredicateContext, kind: EntryFileKind): readonly string[] {
+  const { root, pageExtensions, level, turbopack } = placementOf(context.project);
+  return entryFilesOf(kind, pageExtensions, level, turbopack)
+    .map((segments) => join(root, ...segments))
+    .filter((path) => existsSync(path));
+}
+
+function matchEntryFile(context: PredicateContext, kind: EntryFileKind): Verdict {
+  const found = runningEntryFiles(context, kind);
+  return found.length === 0 ? NO_MATCH : match(found);
+}
+
+/**
  * The flag both Go conventions need, as their pages state. Without it Next.js reads neither file,
  * so an entry gated on it reports not evaluated rather than unused.
  */
@@ -803,7 +821,6 @@ const MDX_COMPONENTS_FILES = [
   "mdx-components.jsx",
   "mdx-components.js",
 ] as const;
-const INSTRUMENTATION_FILES = ["instrumentation.ts"] as const;
 const INSTRUMENTATION_CLIENT_FILES = ["instrumentation-client.ts"] as const;
 
 const CLIENT_MONITORING_PACKAGES = [
@@ -831,13 +848,13 @@ const CLIENT_MONITORING_PACKAGES = [
  * sides cannot come to disagree about whether a file is present.
  */
 function declaredWithoutRootFile(
-  names: readonly string[],
+  present: (context: PredicateContext) => Verdict,
   packages: readonly string[],
   note: string,
   gain: string,
 ): SuggestionPredicate {
   return (context: PredicateContext): Suggestion => {
-    if (matchRootFile(context, names).matched) return NO_MATCH;
+    if (present(context).matched) return NO_MATCH;
     const declared = context.project.declaredPackages;
     if (declared.status !== "resolved") return NO_MATCH;
     const found = packages.filter((name) => declared.value.has(name));
@@ -1183,25 +1200,30 @@ export const ROUTING_PREDICATES: readonly PredicateSet[] = [
   {
     id: "file-conventions/proxy",
     cost: "FS",
-    detectUsed: (context) => {
-      const found = proxyFiles(context.project.pageExtensions)
-        .map((segments) => join(context.project.root, ...segments))
-        .filter((path) => existsSync(path));
-      return found.length === 0 ? NO_MATCH : match(found);
-    },
+    detectUsed: (context) => matchEntryFile(context, "proxy"),
     wouldApply: (context) => {
       // middleware.ts is the deprecated name in Next 16, and the codemod is one command.
-      // Still worth saying when proxy.ts already exists: both files must not coexist.
-      const legacy = ["middleware.ts", "middleware.js"]
-        .map((name) => join(context.project.root, name))
+      // Still worth saying when proxy.ts already exists: both files must not coexist. Read at both
+      // levels, whatever runs it: a middleware off the level is still one the project means to
+      // rename, and the proxy it becomes is read only beside the app directory.
+      const { root, pageExtensions, level } = placementOf(context.project);
+      const atLevel = new Set(
+        entryFilesOf("middleware", pageExtensions, level, false).map((segments) =>
+          join(root, ...segments),
+        ),
+      );
+      const legacy = entryFilesOf("middleware", pageExtensions, level, true)
+        .map((segments) => join(root, ...segments))
         .filter((path) => existsSync(path));
-      return legacy.length === 0
-        ? NO_MATCH
-        : suggest(
-            legacy,
-            "middleware is the deprecated name for proxy in Next 16",
-            "proxy is the name this version reads, so the file keeps running once middleware stops being recognised",
-          );
+      if (legacy.length === 0) return NO_MATCH;
+      const target = [...level, "proxy.ts"].join("/");
+      return suggest(
+        legacy,
+        "middleware is the deprecated name for proxy in Next 16",
+        legacy.every((path) => atLevel.has(path))
+          ? "proxy is the name this version reads, so the file keeps running once middleware stops being recognised"
+          : `proxy is the name this version reads, and only beside the app directory, so the file becomes ${target}: renamed where it stands, neither bundler reads it`,
+      );
     },
   },
 
@@ -1245,7 +1267,7 @@ export const ROUTING_PREDICATES: readonly PredicateSet[] = [
     // never read it. A substring match on `mdx` would tell a project using `next-mdx-remote` to
     // adopt a convention its library ignores.
     wouldApply: declaredWithoutRootFile(
-      MDX_COMPONENTS_FILES,
+      (context) => matchRootFile(context, MDX_COMPONENTS_FILES),
       ["@next/mdx"],
       "the manifest declares the MDX integration whose documentation states this file is required",
       "the file maps MDX elements to the project's components, so every compiled page renders with them",
@@ -1256,15 +1278,15 @@ export const ROUTING_PREDICATES: readonly PredicateSet[] = [
     // names this file as the deprecated spelling; repeating it here would print one finding twice.
     id: "file-conventions/middleware",
     cost: "FS",
-    detectUsed: (context) => matchRootFile(context, ["middleware.ts", "middleware.js"]),
+    detectUsed: (context) => matchEntryFile(context, "middleware"),
     noSuggestion: { kind: "delegated", to: "file-conventions/proxy", measuredAgainst: "16.5.1" },
   },
   {
     id: "file-conventions/instrumentation",
     cost: "FS",
-    detectUsed: (context) => matchRootFile(context, INSTRUMENTATION_FILES),
+    detectUsed: (context) => matchEntryFile(context, "instrumentation"),
     wouldApply: declaredWithoutRootFile(
-      INSTRUMENTATION_FILES,
+      (context) => matchEntryFile(context, "instrumentation"),
       OBSERVABILITY_PACKAGES,
       "the manifest declares an observability package with no instrumentation file to register it",
       "the register hook runs once when a server instance starts, before any request, which is where the package asks to be initialised",
@@ -1278,7 +1300,7 @@ export const ROUTING_PREDICATES: readonly PredicateSet[] = [
     cost: "FS",
     detectUsed: (context) => matchRootFile(context, INSTRUMENTATION_CLIENT_FILES),
     wouldApply: declaredWithoutRootFile(
-      INSTRUMENTATION_CLIENT_FILES,
+      (context) => matchRootFile(context, INSTRUMENTATION_CLIENT_FILES),
       CLIENT_MONITORING_PACKAGES,
       "the manifest declares a client monitoring package with no client instrumentation file",
       "the file runs before the app's client code on every page, which is where a monitoring package asks to be started",

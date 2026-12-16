@@ -1,5 +1,5 @@
 next 16.2.7, preset default
-constraints checked 15, contradicted 0
+constraints checked 16, contradicted 1
 
 used components/font (1)
 not-evaluated components/form
@@ -107,7 +107,7 @@ would-apply file-conventions/not-found
   src/app/llms.mdx/docs/[[...slug]]/route.ts
 used file-conventions/page (5)
 not-evaluated file-conventions/parallel-routes
-used file-conventions/proxy (1)
+not-evaluated file-conventions/proxy
 used file-conventions/public-folder (1)
 used file-conventions/route (7)
 used file-conventions/route-groups (1)

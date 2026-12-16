@@ -445,6 +445,8 @@ function directivesWithoutReasonFor(id: string, boundary: BoundaryReport) {
  * under that entry rather than in a channel of its own with no context.
  */
 const CONSTRAINT_NOTES = {
+  "off-level-file":
+    "the page places this file beside the app directory, and a file elsewhere is not one every build loads",
   "exposed-testing-api":
     "the page keeps this to builds made for end-to-end tests, and a literal true puts it in every production build",
   "renamed-pair":

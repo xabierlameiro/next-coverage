@@ -1,6 +1,6 @@
 import { join, relative } from "node:path";
 import { readFlag } from "../collect/config.js";
-import { rootEntryFiles } from "../collect/conventions.js";
+import { placementOf, rootEntryFiles } from "../collect/conventions.js";
 import type { SurfaceEntry } from "../collect/docs.js";
 import { reachedFromAny, reaching } from "../collect/graph.js";
 import { prerenderedBySegment } from "../collect/output.js";
@@ -658,7 +658,8 @@ export function runsOnTheServer(context: PredicateContext): (file: SourceFileRec
   // Built once per selection, not once per file: the convention set is a walk of the whole tree,
   // and rebuilding it inside a filter turned a scan of a real project from 12s into 25s.
   const conventions = conventionFilePaths(context);
-  const roots = rootEntryFiles(context.project.pageExtensions)
+  const { level, turbopack } = placementOf(context.project);
+  const roots = rootEntryFiles(context.project.pageExtensions, level, turbopack)
     .map((segments) => join(context.project.root, ...segments))
     .filter((path) => context.sources.byPath.has(path));
   const reached = reachedFromAny(context.graph, [...conventions, ...roots]);

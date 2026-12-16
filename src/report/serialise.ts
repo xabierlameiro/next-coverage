@@ -119,6 +119,13 @@ export type SerialisedConstraint =
       readonly source: string;
     }
   | {
+      readonly kind: "off-level-file";
+      readonly entry: string;
+      readonly source: string;
+      readonly level: string;
+      readonly readByTurbopack: boolean;
+    }
+  | {
       readonly kind: "exposed-testing-api";
       readonly entry: string;
       readonly option: string;
@@ -581,6 +588,14 @@ function serialiseConstraint(finding: ConstraintFinding): SerialisedConstraint {
         })),
         running: finding.running,
         source: finding.source,
+      };
+    case "off-level-file":
+      return {
+        kind: "off-level-file",
+        entry: finding.entry,
+        source: finding.source,
+        level: finding.level,
+        readByTurbopack: finding.readByTurbopack,
       };
     case "exposed-testing-api":
       return {

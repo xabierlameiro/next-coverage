@@ -15,6 +15,7 @@ import {
   buildExposedTestingApi,
   buildFailingCombination,
   buildMissingModules,
+  buildOffLevelFiles,
   buildRedirectLoops,
   buildRemovedOptions,
   buildRenamedPairs,
@@ -22,9 +23,11 @@ import {
   buildSegmentConfigRemoved,
   buildUnprefixedAssets,
   CACHE_COMPONENTS_ENTRY,
+  OFF_LEVEL_ENTRIES,
   reasonNaming,
   SLOT_MODE_ENTRY,
 } from "./constraints.js";
+import type { ConventionLevel, EntryPlacement } from "./conventions.js";
 import type { FrameworkDefaults } from "./defaults.js";
 import { buildGraph } from "./graph.js";
 import type { Bundler } from "./project.js";
@@ -59,6 +62,16 @@ function project(files: Record<string, string>) {
 const STATIC_SLOT = "export default function Slot() { return null }\n";
 const DYNAMIC_SLOT =
   "import { headers } from 'next/headers';\nexport default async function Slot() { return (await headers()).get('x') }\n";
+
+/** Where a test project's proxy and hooks are read from: the root, unless a level is named. */
+function placed(
+  root: string,
+  pageExtensions: Resolved<readonly string[]> = resolved(DEFAULT_PAGE_EXTENSIONS),
+  level: ConventionLevel = [],
+  turbopack = false,
+): EntryPlacement {
+  return { root, pageExtensions, level, turbopack };
+}
 
 describe("slots of one segment share a rendering mode", () => {
   it("should report a static slot beside a dynamic one, naming the cause", () => {
@@ -1134,10 +1147,7 @@ describe("a path the configuration routes away from", () => {
         "middleware.ts": "export function middleware() {}",
       },
     );
-    const { findings, unread } = buildRouteInterceptions(config, tree, {
-      root,
-      pageExtensions: resolved(DEFAULT_PAGE_EXTENSIONS),
-    });
+    const { findings, unread } = buildRouteInterceptions(config, tree, placed(root));
     expect(findings).toEqual([]);
     expect(unread.map((reading) => reading.reason)).toEqual([
       "'redirects' was not compared for /vieja against /vieja, because a proxy can rewrite a request to it",
@@ -1530,10 +1540,7 @@ describe("a path the configuration routes away from", () => {
     };
     const patterns = (config: string, files: Record<string, string> = DYNAMIC) => {
       const project = projectWith(config, files);
-      const result = buildRouteInterceptions(project.config, project.tree, {
-        root: project.root,
-        pageExtensions: resolved(DEFAULT_PAGE_EXTENSIONS),
-      });
+      const result = buildRouteInterceptions(project.config, project.tree, placed(project.root));
       return {
         ...result,
         routes: result.findings.flatMap((finding) =>
@@ -2253,37 +2260,49 @@ describe("an option whose prerequisite the project does not have", () => {
 
   it("should name the limit set on a project with no proxy", () => {
     const { config, root } = projectWith(LIMIT);
-    const { findings, checked } = buildAbsentPrerequisite(config, root, EXTENSIONS);
+    const { findings, checked } = buildAbsentPrerequisite(config, placed(root, EXTENSIONS));
     expect(checked).toBe(1);
     expect(findings[0]?.entry).toBe("config/next-config-js/proxyClientMaxBodySize");
     expect(findings[0]?.needs).toContain("a proxy");
   });
 
   it.each([
-    ["proxy.ts"],
-    ["proxy.js"],
-    ["src/proxy.ts"],
-    ["src/proxy.js"],
-    ["proxy.tsx"],
-    ["src/proxy.tsx"],
-    ["proxy.mjs"],
-  ])("should say nothing where the project holds %s", (name) => {
+    ["proxy.ts", []],
+    ["proxy.js", []],
+    ["src/proxy.ts", ["src"]],
+    ["src/proxy.js", ["src"]],
+    ["proxy.tsx", []],
+    ["src/proxy.tsx", ["src"]],
+    ["proxy.mjs", []],
+  ] as const)("should say nothing where the project holds %s", (name, level) => {
     // The same names the catalog resolves the convention from, so a finding and that entry cannot
     // disagree about the same project. The reading was four literal names, and the three below it
     // did not cover were the disagreement: a `.tsx` proxy satisfied the entry and not this.
     const { config, root } = projectWith(LIMIT, { [name]: PROXY });
-    expect(buildAbsentPrerequisite(config, root, EXTENSIONS).findings).toEqual([]);
+    expect(buildAbsentPrerequisite(config, placed(root, EXTENSIONS, level)).findings).toEqual([]);
+  });
+
+  /**
+   * Measured on 16.5.2: a proxy beside the app directory's parent is the only one either bundler
+   * reads. jqlang/playground keeps its middleware at the root beside `src/app`, and renaming it in
+   * place would leave the project with no proxy at all.
+   */
+  it("should report the prerequisite absent where the proxy sits off the level Next.js reads", () => {
+    const { config, root } = projectWith(LIMIT, { "proxy.ts": PROXY });
+    expect(
+      buildAbsentPrerequisite(config, placed(root, EXTENSIONS, ["src"], true)).findings,
+    ).toHaveLength(1);
   });
 
   it("should report the prerequisite absent where the extension is not one the project resolves", () => {
     const { config, root } = projectWith(LIMIT, { "proxy.tsx": PROXY });
-    const narrowed = buildAbsentPrerequisite(config, root, resolved(["ts", "js"]));
+    const narrowed = buildAbsentPrerequisite(config, placed(root, resolved(["ts", "js"])));
     expect(narrowed.findings).toHaveLength(1);
   });
 
   it("should say nothing where the option is not configured", () => {
     const { config, root } = projectWith("export default {};");
-    expect(buildAbsentPrerequisite(config, root, EXTENSIONS).findings).toEqual([]);
+    expect(buildAbsentPrerequisite(config, placed(root, EXTENSIONS)).findings).toEqual([]);
   });
 
   it("should not read the value, only whether it is written", () => {
@@ -2291,20 +2310,19 @@ describe("an option whose prerequisite the project does not have", () => {
     const { config, root } = projectWith(
       "export default { experimental: { proxyClientMaxBodySize: limit } };",
     );
-    expect(buildAbsentPrerequisite(config, root, EXTENSIONS).findings).toHaveLength(1);
+    expect(buildAbsentPrerequisite(config, placed(root, EXTENSIONS)).findings).toHaveLength(1);
   });
 
   it("should read the root spelling too", () => {
     const { config, root } = projectWith("export default { proxyClientMaxBodySize: '2mb' };");
-    expect(buildAbsentPrerequisite(config, root, EXTENSIONS).findings).toHaveLength(1);
+    expect(buildAbsentPrerequisite(config, placed(root, EXTENSIONS)).findings).toHaveLength(1);
   });
 
   it("should fire on the vendored fixture, which sets the limit and holds no proxy", () => {
     const root = fixtureRoot("overconfigured-app");
     const { findings } = buildAbsentPrerequisite(
       readNextConfig(root),
-      root,
-      resolved(DEFAULT_PAGE_EXTENSIONS),
+      placed(root, resolved(DEFAULT_PAGE_EXTENSIONS)),
     );
     expect(findings).toHaveLength(1);
   });
@@ -2359,7 +2377,8 @@ describe("a constraint counts only where it was checked", () => {
   it("should not count the absent prerequisite check", () => {
     const root = mkdtempSync(join(tmpdir(), "next-coverage-prerequisite-"));
     expect(
-      buildAbsentPrerequisite(unreadable(), root, resolved(DEFAULT_PAGE_EXTENSIONS)).checked,
+      buildAbsentPrerequisite(unreadable(), placed(root, resolved(DEFAULT_PAGE_EXTENSIONS)))
+        .checked,
     ).toBe(0);
   });
 
@@ -2372,7 +2391,9 @@ describe("a constraint counts only where it was checked", () => {
     const bundlers: Resolved<ReadonlySet<Bundler>> = resolved(new Set<Bundler>(["turbopack"]));
     expect(buildBundlerScope(config, bundlers).checked).toBe(1);
     expect(buildFailingCombination(config, resolved(7)).checked).toBe(1);
-    expect(buildAbsentPrerequisite(config, dir, resolved(DEFAULT_PAGE_EXTENSIONS)).checked).toBe(1);
+    expect(
+      buildAbsentPrerequisite(config, placed(dir, resolved(DEFAULT_PAGE_EXTENSIONS))).checked,
+    ).toBe(1);
   });
 });
 
@@ -2739,5 +2760,77 @@ describe("the testing API on for every build", () => {
   it("should check nothing on a release that documents no testing API", () => {
     const config = configWith("export default {};");
     expect(buildExposedTestingApi(config, new Set()).checked).toBe(0);
+  });
+});
+
+describe("files the framework loads on its own, kept where the pages do not place them", () => {
+  const ENTRIES = new Set(Object.values(OFF_LEVEL_ENTRIES));
+  function rootWith(files: readonly string[]): string {
+    const root = mkdtempSync(join(tmpdir(), "next-coverage-off-level-"));
+    for (const file of files) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      writeFileSync(join(root, file), "export {};\n");
+    }
+    return root;
+  }
+
+  /**
+   * jqlang/playground: `middleware.ts` at the root beside `src/app`. Measured on 16.2.6 and 16.5.2,
+   * Turbopack runs it and webpack does not, so the finding names both.
+   */
+  it("should report a root middleware beside src/app, which only Turbopack loads", () => {
+    const root = rootWith(["middleware.ts", "src/app/page.tsx"]);
+    const { findings, checked } = buildOffLevelFiles(
+      placed(root, undefined, ["src"], true),
+      ENTRIES,
+    );
+    expect(checked).toBe(1);
+    expect(findings).toEqual([
+      {
+        kind: "off-level-file",
+        entry: "file-conventions/middleware",
+        source: join(root, "middleware.ts"),
+        level: "src",
+        readByTurbopack: true,
+      },
+    ]);
+  });
+
+  /** storyden's home site: `proxy.ts` at the root beside `src/app`, which neither bundler loads. */
+  it("should report a root proxy beside src/app, which neither bundler loads", () => {
+    const root = rootWith(["proxy.ts"]);
+    const { findings } = buildOffLevelFiles(placed(root, undefined, ["src"]), ENTRIES);
+    expect(findings.map((finding) => [finding.entry, finding.readByTurbopack])).toEqual([
+      ["file-conventions/proxy", false],
+    ]);
+  });
+
+  it("should report an instrumentation hook in src beside a root app", () => {
+    const root = rootWith(["src/instrumentation.ts"]);
+    const { findings } = buildOffLevelFiles(placed(root), ENTRIES);
+    expect(findings.map((finding) => [finding.entry, finding.level])).toEqual([
+      ["file-conventions/instrumentation", ""],
+    ]);
+  });
+
+  it("should say nothing where every file sits at the level", () => {
+    const root = rootWith(["src/proxy.ts", "src/instrumentation.ts"]);
+    const { findings, checked } = buildOffLevelFiles(placed(root, undefined, ["src"]), ENTRIES);
+    expect(findings).toEqual([]);
+    expect(checked).toBe(1);
+  });
+
+  /** Not one of the three: the client hook is read from both places, measured on 16.5.2. */
+  it("should not report a client instrumentation file in either place", () => {
+    const root = rootWith(["instrumentation-client.ts"]);
+    expect(buildOffLevelFiles(placed(root, undefined, ["src"]), ENTRIES).findings).toEqual([]);
+  });
+
+  it("should not check where the release documents none of the three", () => {
+    const root = rootWith(["proxy.ts"]);
+    expect(buildOffLevelFiles(placed(root, undefined, ["src"]), new Set())).toEqual({
+      findings: [],
+      checked: 0,
+    });
   });
 });

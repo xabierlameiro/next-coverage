@@ -233,6 +233,19 @@ function renderGroup(
           }
           continue;
         }
+        if (finding.kind === "off-level-file") {
+          const level = finding.level === "" ? "the project root" : `${finding.level}/`;
+          lines.push(
+            `        ${finding.source} ${paint(
+              finding.readByTurbopack
+                ? `sits outside ${level}, where the page places it: webpack ignores it there and Turbopack loads it`
+                : `sits outside ${level}, where the page places it, and neither bundler loads it there`,
+              DIM,
+              options.colour,
+            )}`,
+          );
+          continue;
+        }
         if (finding.kind === "exposed-testing-api") {
           lines.push(
             `        ${finding.option} ${paint("is true for every build, so any request with the testing cookie can hold request-time content back", DIM, options.colour)}`,

@@ -73,6 +73,28 @@ function declaredFlagsOf(installed: InstalledNext | undefined): Resolved<Readonl
     : resolved(flags);
 }
 
+/** The subcommands that bundle: the dev server and the build. `next` alone is the dev server. */
+const BUNDLING_SUBCOMMANDS = new Set(["dev", "build"]);
+
+/**
+ * The tokens after each CLI invocation in a script that bundles, one list per invocation. Read per
+ * shell command, so `next build --webpack && next start` is one build and one start, and the start
+ * picks no bundler: it serves what the build produced. It was read as the default, so a project
+ * building with webpack was also reported as running Turbopack.
+ */
+function bundlingInvocations(command: string): readonly (readonly string[])[] {
+  return command
+    .split(/&&|\|\||[;|]/)
+    .map((part) => part.trim().split(/\s+/))
+    .flatMap((tokens) => {
+      const at = tokens.indexOf("next");
+      if (at < 0) return [];
+      const rest = tokens.slice(at + 1);
+      const subcommand = rest.find((token) => !token.startsWith("-"));
+      return subcommand === undefined || BUNDLING_SUBCOMMANDS.has(subcommand) ? [rest] : [];
+    });
+}
+
 /**
  * The bundlers the project's own scripts declare, one reading per script that invokes the CLI.
  *
@@ -96,20 +118,18 @@ function bundlersOf(
   installed: InstalledNext | undefined,
 ): Resolved<ReadonlySet<Bundler>> {
   if (!pkg) return unresolved("the project manifest could not be read");
-  const invoking = Object.values(pkg.scripts ?? {}).filter((command) =>
-    /(^|[\s;&|])next(\s|$)/.test(command),
-  );
+  const invoking = Object.values(pkg.scripts ?? {}).flatMap(bundlingInvocations);
   if (invoking.length === 0) {
-    return unresolved("no script in the manifest invokes the framework's CLI");
+    return unresolved("no script in the manifest runs the framework's dev server or build");
   }
   const declared = declaredFlagsOf(installed);
   if (declared.status !== "resolved") return declared;
 
   const bundlers = new Set<Bundler>();
   const undeclared = new Set<string>();
-  for (const command of invoking) {
+  for (const flags of invoking) {
     // Read as tokens, the way a shell would: `--webpackery` is another flag entirely.
-    const picking = command.split(/\s+/).filter((token) => BUNDLER_SHAPED.test(token));
+    const picking = flags.filter((token) => BUNDLER_SHAPED.test(token));
     const unknown = picking.filter((token) => !declared.value.has(token));
     if (unknown.length > 0) {
       for (const token of unknown) undeclared.add(token);

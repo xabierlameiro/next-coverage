@@ -1339,7 +1339,10 @@ function paramsThreadedToTheClient(context: PredicateContext): Suggestion {
   const root = context.project.root;
   const found = new Set<string>();
   for (const file of productionFiles(context.sources)) {
-    if (!file.readsRouteParams || !context.graph.clientClosure.has(file.path)) continue;
+    // Only a read a hook could replace: one inside a component or a hook.
+    if (!file.readsRouteParamsInComponentOrHook || !context.graph.clientClosure.has(file.path)) {
+      continue;
+    }
     if (conventions.has(file.path)) continue;
     for (const [, chain] of reaching(context.graph, conventions, file.path)) {
       if (chain.length < 3) continue;

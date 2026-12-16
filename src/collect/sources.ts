@@ -470,6 +470,12 @@ export type SourceFileRecord = {
   readonly readsSearchParams: boolean;
   /** Whether the file reads a property off something named `params`: a route parameter, by name. */
   readonly readsRouteParams: boolean;
+  /**
+   * The same read, inside a component or a hook: a function named with a capital or `use`, or an
+   * anonymous default export. Where a hook could be called. Measured: sim's block configs read
+   * `params.operation` in `(params) => …` callbacks, which no hook could replace.
+   */
+  readonly readsRouteParamsInComponentOrHook: boolean;
   readonly jsxElements: readonly JsxElementRecord[];
   /**
    * The ESLint rules this file turns off, file-wide and by line.
@@ -1566,6 +1572,7 @@ function parseFile(
   let jsonResponses = 0;
   let readsSearchParams = false;
   let readsRouteParams = false;
+  let readsRouteParamsInComponentOrHook = false;
   const environmentReads = new Set<string>();
   let hasDefaultExport = false;
   let hasAsyncDefaultExport = false;
@@ -1728,6 +1735,7 @@ function parseFile(
         !disqualifiedRouteProps.has("params")
       ) {
         readsRouteParams = true;
+        if (inHookScope) readsRouteParamsInComponentOrHook = true;
       }
     } else if (ts.isTypeReferenceNode(node)) {
       if (ts.isIdentifier(node.typeName) && node.typeName.text === "ServiceWorkerGlobalScope") {
@@ -1893,6 +1901,7 @@ function parseFile(
     statusValues,
     readsSearchParams,
     readsRouteParams,
+    readsRouteParamsInComponentOrHook,
     comparesPathnameToLiteral: comparesPathnameToLiteral(source),
     socialImagePaths: socialImagePathsOf(source),
     jsxElements,

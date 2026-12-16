@@ -119,6 +119,13 @@ export type SerialisedConstraint =
       readonly source: string;
     }
   | {
+      readonly kind: "renamed-pair";
+      readonly entry: string;
+      readonly option: string;
+      readonly former: string;
+      readonly source: string;
+    }
+  | {
       readonly kind: "failing-combination";
       readonly entry: string;
       readonly option: string;
@@ -567,6 +574,14 @@ function serialiseConstraint(finding: ConstraintFinding): SerialisedConstraint {
           scope: setting.scope,
         })),
         running: finding.running,
+        source: finding.source,
+      };
+    case "renamed-pair":
+      return {
+        kind: "renamed-pair",
+        entry: finding.entry,
+        option: finding.option,
+        former: finding.former,
         source: finding.source,
       };
     case "failing-combination":

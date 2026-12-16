@@ -40,10 +40,10 @@ Beside the buckets, and not a fourth one, sit channels that hang off an entry wi
 **Documented constraints your code contradicts.** An API can be used and still have one of its
 documented rules broken. The finding reports what the framework does as a result, never that the
 code is wrong, and the report states how many constraints it checked even when none is contradicted.
-**Fifteen are checked today.** A check counts only where the thing it compares against could be
+**Sixteen are checked today.** A check counts only where the thing it compares against could be
 read, so a lower figure comes with what could not be read and why.
 
-The fifteen fall into eleven kinds of finding. **Four read what the installed Next.js applies to
+The sixteen fall into twelve kinds of finding. **Four read what the installed Next.js applies to
 every project whether or not the configuration says so**: the packages it already optimizes imports
 for, the ones it already treats as server-external, the ones it already transpiles, and the value it
 gives an option you did not set. They report where your configuration says the same thing again.
@@ -57,11 +57,12 @@ prerequisite is absent, an image source written without the `basePath` the docum
 to prefix by hand, and a route segment still exporting a config that `cacheComponents` removes or
 does not accept.
 
-The last three need the versions in play. **One is about rendering**: slots of one segment share a
+The last four need the versions in play. **One is about rendering**: slots of one segment share a
 mode, so a static slot beside a dynamic one is not prerendered. **One is about a combination the
 documentation calls out**: an option whose value fails the build against the installed TypeScript
 major. **One is about upgrading**: an option the installed release's upgrade guide lists as removed,
-which the build warns about and ignores.
+which the build warns about and ignores. **One is about renames**: an option set under both its
+current name and the former one the installed config loader still accepts, which stops the build.
 
 **Pair rules across files.** A cache tag nothing invalidates, an invalidation of a tag nothing
 produces, a `revalidatePath` no route serves.

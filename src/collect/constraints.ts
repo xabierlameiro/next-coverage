@@ -12,7 +12,7 @@ import {
   type UnreadPhase,
 } from "./config.js";
 import { proxyFiles, rootEntryFiles } from "./conventions.js";
-import type { FrameworkDefaults } from "./defaults.js";
+import type { FrameworkDefaults, RenamedOption } from "./defaults.js";
 import type { RemovedOption } from "./docs.js";
 import type { ModuleGraph } from "./graph.js";
 import { reachableFrom } from "./graph.js";
@@ -242,7 +242,23 @@ export type AbsentPrerequisiteFinding = {
   readonly source: string;
 };
 
+/**
+ * An option set under its current name and its former one at once. The config loader copies the
+ * former onto the current when only it is set, and throws when both are, whatever they hold.
+ * Measured on 16.5.2: `next build` stops with "cannot be set at the same time", even with both
+ * `false`.
+ */
+export type RenamedPairFinding = {
+  readonly kind: "renamed-pair";
+  readonly entry: string;
+  /** The current name, as the config loader spells it. */
+  readonly option: string;
+  readonly former: string;
+  readonly source: string;
+};
+
 export type ConstraintFinding =
+  | RenamedPairFinding
   | SlotModeFinding
   | RestatesDefaultFinding
   | InterceptedRouteFinding
@@ -1651,4 +1667,60 @@ export function buildRemovedOptions(
     }
   }
   return { findings, checked: 1, unread };
+}
+
+/** The page a renamed option is documented on: its current name, out of any container. */
+function renamedEntry(option: string): string {
+  return `config/next-config-js/${option.slice(option.lastIndexOf(".") + 1)}`;
+}
+
+/**
+ * Renamed options the configuration sets under both names, which the config loader rejects. Only
+ * pairs whose current name has a page can be filed under one; the rest are counted in
+ * `withoutEntry`, as a default with no page is.
+ */
+export function buildRenamedPairs(
+  config: NextConfigSource | undefined,
+  pairs: readonly RenamedOption[],
+  entries: ReadonlySet<string>,
+): {
+  readonly findings: readonly RenamedPairFinding[];
+  readonly checked: number;
+  readonly withoutEntry: number;
+  readonly unread: readonly UnreadReading[];
+} {
+  if (config === undefined || pairs.length === 0) {
+    return { findings: [], checked: 0, withoutEntry: 0, unread: [] };
+  }
+  const findings: RenamedPairFinding[] = [];
+  const unread: UnreadReading[] = [];
+  let withoutEntry = 0;
+  let read = 0;
+  for (const pair of pairs) {
+    const entry = renamedEntry(pair.current);
+    if (!entries.has(entry)) {
+      withoutEntry += 1;
+      continue;
+    }
+    const current = readFlagPresence(config, pair.current);
+    const former = readFlagPresence(config, pair.former);
+    if (current.status !== "resolved" || former.status !== "resolved") {
+      unread.push({
+        subject: pair.current,
+        reason: `'${pair.current}' and '${pair.former}' could not both be read, so whether both are set was not checked`,
+      });
+      continue;
+    }
+    read += 1;
+    if (current.value && former.value) {
+      findings.push({
+        kind: "renamed-pair",
+        entry,
+        option: pair.current,
+        former: pair.former,
+        source: config.path,
+      });
+    }
+  }
+  return { findings, checked: read > 0 ? 1 : 0, withoutEntry, unread };
 }

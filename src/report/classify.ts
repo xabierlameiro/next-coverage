@@ -445,6 +445,8 @@ function directivesWithoutReasonFor(id: string, boundary: BoundaryReport) {
  * under that entry rather than in a channel of its own with no context.
  */
 const CONSTRAINT_NOTES = {
+  "renamed-pair":
+    "this option is set under its current name and its former one, and the config loader stops next build when both are",
   "slot-mode":
     "these slots render dynamically because a sibling at the same level does, so they are not prerendered",
   "restates-default":

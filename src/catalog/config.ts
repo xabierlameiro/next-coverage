@@ -177,6 +177,24 @@ const COMPRESSION_MIDDLEWARE = [
 /** A PostCSS configuration, in the extensions the scan already indexes. */
 const POSTCSS_NAME = /^postcss\.config\.(?:js|mjs|cjs|ts)$/i;
 
+/** The PostCSS configurations the scan does not index, being JSON or extensionless. */
+const POSTCSS_DATA_FILES = [".postcssrc", ".postcssrc.json", "postcss.config.json"] as const;
+
+/** Whether the project configures PostCSS: a config file, or a `postcss` key in its manifest. */
+function hasPostcssConfig(context: PredicateContext): boolean {
+  const root = context.project.root;
+  if (productionFiles(context.sources).some((file) => POSTCSS_NAME.test(basename(file.path)))) {
+    return true;
+  }
+  if (POSTCSS_DATA_FILES.some((name) => existsSync(join(root, name)))) return true;
+  try {
+    const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as unknown;
+    return typeof manifest === "object" && manifest !== null && "postcss" in manifest;
+  } catch {
+    return false;
+  }
+}
+
 /** How many paths a finding cites before the count carries the rest. */
 const EVIDENCE_LIMIT = 5;
 
@@ -2357,6 +2375,9 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
       const configPath = context.project.config?.path;
       if (configPath === undefined) return NO_MATCH;
       if (!runsBundler(context, "webpack")) return NO_MATCH;
+      // The page's own example says the option *disables PostCSS on webpack*, so a project with a
+      // PostCSS configuration would lose its plugins. Measured: sim runs Tailwind through one.
+      if (hasPostcssConfig(context)) return NO_MATCH;
       const styles = colocatedMatching(context, STYLESHEET_NAME);
       return styles.length === 0
         ? NO_MATCH

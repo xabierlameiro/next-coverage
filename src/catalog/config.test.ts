@@ -1762,6 +1762,36 @@ describe("the tranche readable only once the bundler is known", () => {
   });
 });
 
+describe("useLightningcss on a webpack project", () => {
+  const ID = "config/next-config-js/useLightningcss";
+  const onWebpack = (files: Record<string, string>): PredicateContext => {
+    const context = project({
+      "next.config.ts": "export default {};",
+      "app/page.tsx": "import './page.css';\nexport default function P() { return null; }",
+      "app/page.css": "a { color: red; }",
+      ...files,
+    });
+    return {
+      ...context,
+      project: { ...context.project, bundlers: resolved(new Set<Bundler>(["webpack"])) },
+    };
+  };
+  const strict = (context: PredicateContext) =>
+    CONFIG_PREDICATES.find((entry) => entry.id === ID)?.wouldApplyStrict?.(context, surface(ID));
+
+  it("should report a stylesheet beside a route", () => {
+    expect(strict(onWebpack({}))?.matched).toBe(true);
+  });
+
+  it.each([
+    ["postcss.config.mjs", "export default { plugins: { '@tailwindcss/postcss': {} } };"],
+    [".postcssrc.json", '{ "plugins": {} }'],
+    ["package.json", '{ "name": "x", "postcss": { "plugins": {} } }'],
+  ])("should say nothing where %s configures PostCSS, which the option disables", (name, text) => {
+    expect(strict(onWebpack({ [name]: text }))?.matched).toBe(false);
+  });
+});
+
 describe("the tranche about what reaches the browser", () => {
   const TRADES = [
     ["productionBrowserSourceMaps", "nothing in a source tree settles"],

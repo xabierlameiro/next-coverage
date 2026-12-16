@@ -223,6 +223,8 @@ export type CoverageResult = {
   readonly unmatchedDeclarations: number;
   /** Values excluded from matching because they are not literals. */
   readonly unresolvedValues: number;
+  /** Tags not reported as unmatched because a value on the other side could not be read. */
+  readonly withheldTags: number;
   /**
    * Files holding a module of the framework whole, as a namespace or through `import()`, in a form
    * whose uses were not read, relative to the project. An entry reporting nothing may be used in
@@ -878,6 +880,7 @@ export function classify(
       0,
     ),
     unresolvedValues: ledger.unresolved,
+    withheldTags: ledger.withheldTags,
     modulesHeldUnread: modulesHeldUnread(context),
     boundaryLeaks: boundary.leaks.length,
     clientClosure: boundary.closure,

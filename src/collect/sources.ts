@@ -33,7 +33,13 @@ import {
   readPackageJson,
   resolveWorkspaceRoot,
 } from "./project.js";
-import { createResolver, type Declared, type ModuleResolution, type Resolver } from "./resolve.js";
+import {
+  compilerOptionsOf,
+  createResolver,
+  type Declared,
+  type ModuleResolution,
+  type Resolver,
+} from "./resolve.js";
 
 export type { CallArgument, CallRecord } from "./calls.js";
 export type { ClientDirectiveReasons } from "./client-reasons.js";
@@ -198,6 +204,12 @@ export type ModuleReference = {
   readonly specifier: string;
   readonly kind: "import" | "reexport" | "dynamic";
   readonly typeOnly: boolean;
+  /**
+   * Whether the compiler erases this import although nothing marks it as a type: a TypeScript
+   * file that reads none of the names it brings as a value. Both bundlers strip it, so the module
+   * behind it never ships from here.
+   */
+  readonly erased?: boolean;
   readonly resolution: ModuleResolution;
 };
 
@@ -698,6 +710,57 @@ function bindingsOf(declaration: ts.ImportDeclaration): ImportBinding[] {
  * A reference is type-only when the declaration says so, or when every name it brings is a type.
  * Read from the syntax, never guessed from the names themselves.
  */
+/**
+ * The names a file reads as values: every identifier outside a type, an import declaration, and
+ * the name of a member. Over-reading is the safe side: a name counted here keeps its import as an
+ * edge, and a value import kept is only an edge the build may not take.
+ *
+ * A class's `extends` names a value even though it sits in a heritage clause; `implements` and an
+ * interface's `extends` name types.
+ */
+function valueReadNames(source: ts.SourceFile): ReadonlySet<string> {
+  const names = new Set<string>();
+  const visit = (node: ts.Node, parent: ts.Node): void => {
+    if (
+      ts.isImportDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node) ||
+      ts.isInterfaceDeclaration(node)
+    ) {
+      return;
+    }
+    if (ts.isHeritageClause(node)) {
+      if (node.token !== ts.SyntaxKind.ExtendsKeyword) return;
+      for (const type of node.types) visit(type.expression, type);
+      return;
+    }
+    if (ts.isTypeNode(node)) return;
+    if (ts.isIdentifier(node)) {
+      if (standsForAValue(node, parent)) names.add(node.text);
+      return;
+    }
+    ts.forEachChild(node, (child) => visit(child, node));
+  };
+  ts.forEachChild(source, (child) => visit(child, source));
+  return names;
+}
+
+/**
+ * Whether the compiler drops an import nothing marks as a type, which TypeScript and both
+ * bundlers do when the file reads none of its names as a value. A side-effect import brings no
+ * names and always stays. Measured on 16.5.2: a value read only in `typeof`, a type a barrel
+ * re-exports and an unused import are all stripped from a `.tsx` client file by webpack and by
+ * Turbopack, and the same unused import in a `.jsx` file is not.
+ */
+function importIsErased(
+  bindings: readonly ImportBinding[],
+  valueNames: ReadonlySet<string>,
+): boolean {
+  return (
+    bindings.length > 0 &&
+    bindings.every((binding) => binding.typeOnly || !valueNames.has(binding.local))
+  );
+}
+
 function importIsTypeOnly(declaration: ts.ImportDeclaration): boolean {
   const clause = declaration.importClause;
   // A side-effect import brings no names, and it is very much a runtime edge.
@@ -1246,7 +1309,17 @@ function signalOf(
   return undefined;
 }
 
-function parseFile(path: string, resolve: Resolver, root: string): SourceFileRecord | undefined {
+/**
+ * @param keepsImports whether the project's tsconfig sets `verbatimModuleSyntax`. Turbopack then
+ * keeps every value import, measured on 16.5.2; webpack still strips them, and the reading takes
+ * the bundler that ships more.
+ */
+function parseFile(
+  path: string,
+  resolve: Resolver,
+  root: string,
+  keepsImports = false,
+): SourceFileRecord | undefined {
   let text: string;
   try {
     text = readFileSync(path, "utf8");
@@ -1263,9 +1336,24 @@ function parseFile(path: string, resolve: Resolver, root: string): SourceFileRec
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false, scriptKind);
   const imports = new Map<string, ImportBinding[]>();
   const moduleReferences: ModuleReference[] = [];
-  const reference = (specifier: string, kind: ModuleReference["kind"], typeOnly: boolean): void => {
-    moduleReferences.push({ specifier, kind, typeOnly, resolution: resolve(specifier, path) });
+  const reference = (
+    specifier: string,
+    kind: ModuleReference["kind"],
+    typeOnly: boolean,
+    erased = false,
+  ): void => {
+    moduleReferences.push({
+      specifier,
+      kind,
+      typeOnly,
+      ...(erased ? { erased } : {}),
+      resolution: resolve(specifier, path),
+    });
   };
+  // Only TypeScript strips imports: a JavaScript file has no type positions to read them in.
+  const stripsImports =
+    !keepsImports && (scriptKind === ts.ScriptKind.TS || scriptKind === ts.ScriptKind.TSX);
+  let valueNames: ReadonlySet<string> | undefined;
   const exportedNames: string[] = [];
   const exportedTypeNames: string[] = [];
   /** Local names called inside a `try` that has a `catch`. A `try`/`finally` swallows nothing. */
@@ -1342,9 +1430,13 @@ function parseFile(path: string, resolve: Resolver, root: string): SourceFileRec
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const specifier = node.moduleSpecifier.text;
       const existing = imports.get(specifier) ?? [];
-      existing.push(...bindingsOf(node));
+      const bindings = bindingsOf(node);
+      existing.push(...bindings);
       imports.set(specifier, existing);
-      reference(specifier, "import", importIsTypeOnly(node));
+      const typeOnly = importIsTypeOnly(node);
+      if (stripsImports && !typeOnly && bindings.length > 0) valueNames ??= valueReadNames(source);
+      const erased = !typeOnly && valueNames !== undefined && importIsErased(bindings, valueNames);
+      reference(specifier, "import", typeOnly, erased);
     } else if (
       (ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)) &&
       isExported(node)
@@ -1663,7 +1755,9 @@ export function scanSources(root: string): SourceIndex {
   const linkedDeclarations = new Map(
     [...linked].map((directory) => [directory, declaredPackagesAt(directory)] as const),
   );
-  const resolve = createResolver(root, undefined, declaredPackagesAt(root), linkedDeclarations);
+  const options = compilerOptionsOf(root);
+  const keepsImports = options.verbatimModuleSyntax === true;
+  const resolve = createResolver(root, options, declaredPackagesAt(root), linkedDeclarations);
   let internal = 0;
   let external = 0;
   let unresolved = 0;
@@ -1673,7 +1767,7 @@ export function scanSources(root: string): SourceIndex {
   const unreadFiles: string[] = [];
 
   for (const path of walked.files) {
-    const record = parseFile(path, resolve, root);
+    const record = parseFile(path, resolve, root, keepsImports);
     if (!record) {
       unreadFiles.push(path);
       continue;

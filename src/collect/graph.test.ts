@@ -106,6 +106,82 @@ describe("client closure", () => {
     expect(graph.clientClosure.has(at("b.ts"))).toBe(true);
   });
 
+  /**
+   * The compiler erases an import whose names a TypeScript file only reads as types, whatever the
+   * target exports. Measured on 16.5.2 with a client component importing a module that holds
+   * `import "server-only"`: both bundlers build it when the value is read only in `typeof`, when a
+   * barrel re-exports the type with `export type { … }`, and when the import is unused; both fail
+   * when the value is read, and when the unused import sits in a `.jsx` file.
+   */
+  it("should not draw an edge for a value read only in a type query", () => {
+    const { graph, at } = graphOf({
+      "a.tsx": `${CLIENT}import { layout } from './b'\nexport type L = typeof layout\n`,
+      "b.ts": "export const layout = { a: 1 }\n",
+    });
+    expect(graph.clientClosure.has(at("b.ts"))).toBe(false);
+  });
+
+  it("should not draw an edge for a type a barrel re-exports, imported without the keyword", () => {
+    const { graph, at } = graphOf({
+      "a.tsx": `${CLIENT}import { Shape } from './barrel'\nexport const A = (s?: Shape) => s\n`,
+      "barrel.ts": "export type { Shape } from './b'\n",
+      "b.ts": "export const read = 1\nexport type Shape = { a: number }\n",
+    });
+    expect(graph.clientClosure.has(at("barrel.ts"))).toBe(false);
+  });
+
+  it("should not draw an edge for an import a TypeScript file never reads", () => {
+    const { graph, at } = graphOf({
+      "a.tsx": `${CLIENT}import { layout } from './b'\nexport const A = 1\n`,
+      "b.ts": "export const layout = { a: 1 }\n",
+    });
+    expect(graph.clientClosure.has(at("b.ts"))).toBe(false);
+  });
+
+  it("should draw an edge for an unread import in a JavaScript file, which nothing strips", () => {
+    const { graph, at } = graphOf({
+      "a.jsx": `${CLIENT}import { layout } from './b'\nexport const A = 1\n`,
+      "b.ts": "export const layout = { a: 1 }\n",
+    });
+    expect(graph.clientClosure.has(at("b.ts"))).toBe(true);
+  });
+
+  it("should draw an edge for a class a file extends, which is a value", () => {
+    const { graph, at } = graphOf({
+      "a.tsx": `${CLIENT}import { Base } from './b'\nexport class A extends Base {}\n`,
+      "b.ts": "export class Base {}\n",
+    });
+    expect(graph.clientClosure.has(at("b.ts"))).toBe(true);
+  });
+
+  it("should draw an edge for a name read as a shorthand property or re-exported", () => {
+    const { graph, at } = graphOf({
+      "a.tsx": `${CLIENT}import { one } from './b'\nimport { two } from './c'\nexport const A = { one }\nexport { two }\n`,
+      "b.ts": "export const one = 1\n",
+      "c.ts": "export const two = 2\n",
+    });
+    expect(graph.clientClosure.has(at("b.ts"))).toBe(true);
+    expect(graph.clientClosure.has(at("c.ts"))).toBe(true);
+  });
+
+  it("should not count a member of the same name as reading the import", () => {
+    const { graph, at } = graphOf({
+      "a.tsx": `${CLIENT}import { layout } from './b'\nexport const A = (o: { layout: number }) => o.layout\nexport type L = typeof layout\n`,
+      "b.ts": "export const layout = { a: 1 }\n",
+    });
+    expect(graph.clientClosure.has(at("b.ts"))).toBe(false);
+  });
+
+  /** Turbopack keeps every value import under it, measured on 16.5.2; webpack does not. */
+  it("should draw every edge when the project sets verbatimModuleSyntax", () => {
+    const { graph, at } = graphOf({
+      "tsconfig.json": JSON.stringify({ compilerOptions: { verbatimModuleSyntax: true } }),
+      "a.tsx": `${CLIENT}import { layout } from './b'\nexport type L = typeof layout\n`,
+      "b.ts": "export const layout = { a: 1 }\n",
+    });
+    expect(graph.clientClosure.has(at("b.ts"))).toBe(true);
+  });
+
   it("should stop at a server module, which is referenced rather than bundled", () => {
     const { graph, at } = graphOf({
       "a.tsx": `${CLIENT}import { save } from './action'\nexport const A = save\n`,

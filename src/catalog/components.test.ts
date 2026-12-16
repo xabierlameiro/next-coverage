@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fileIn, fixtureContext } from "../../test-support/corpus.js";
+import { readNextConfig } from "../collect/config.js";
 import type { SurfaceEntry } from "../collect/docs.js";
 import { buildGraph } from "../collect/graph.js";
 import { EMPTY_JOIN } from "../collect/output.js";
@@ -27,7 +28,7 @@ function project(files: Record<string, string>): PredicateContext {
     appDirectory,
     installedNext: undefined,
     version: resolved("16.3.0"),
-    config: undefined,
+    config: readNextConfig(root),
     declaredPackages: resolved(new Set<string>()),
     bundlers: resolved(new Set<Bundler>(["turbopack"])),
     typeScriptMajor: unresolved("no installed typescript in this fixture"),
@@ -103,6 +104,27 @@ describe("raw element heuristics", () => {
   it("should suggest the image component for a raw img in production code", () => {
     const context = project({ "app/a.tsx": "export const A = () => <img src='/a.png' />\n" });
     expect(applies("components/image", context)?.matched).toBe(true);
+  });
+
+  /**
+   * With optimization off the component serves the file as it is, so the resizing and format the
+   * suggestion promises are not on offer. dossier sets it deliberately and draws data URLs.
+   */
+  it("should not argue for the component where the project turned optimization off", () => {
+    const context = project({
+      "next.config.ts": "export default { images: { unoptimized: true } };",
+      "app/a.tsx": "export const A = () => <img src='/a.png' />\n",
+    });
+    expect(applies("components/image", context)?.matched).toBe(false);
+  });
+
+  it("should still name the deprecated priority prop with optimization off", () => {
+    const context = project({
+      "next.config.ts": "export default { images: { unoptimized: true } };",
+      "app/a.tsx":
+        "import Image from 'next/image';\nexport const A = () => <Image src='/a.png' alt='' width={1} height={1} priority />\n",
+    });
+    expect(applies("components/image", context)?.note).toContain("priority");
   });
 
   it("should stay silent for a raw img rendered only by a test", () => {

@@ -307,6 +307,13 @@ export type SourceFileRecord = {
    * rather than guessing: the scan makes one parse per file.
    */
   readonly hasAsyncDefaultExport: boolean;
+  /**
+   * Whether that async default export awaits anything besides the route props. A page awaiting
+   * only `params` or `searchParams` waits on nothing slow, since the framework resolves both
+   * from the request, so it has no data wait for a fallback to stream past. Functions nested in
+   * the body are not read: what they await is not awaited before the page renders.
+   */
+  readonly defaultExportAwaitsData: boolean;
   /** Calls to `fetch` carrying a `next` option: the framework extension, not the platform API. */
   /**
    * Top-level key names of an exported object literal, by export name. Names only: a value is read
@@ -759,6 +766,40 @@ function importIsErased(
     bindings.length > 0 &&
     bindings.every((binding) => binding.typeOnly || !valueNames.has(binding.local))
   );
+}
+
+/** The props a page receives as promises the framework resolves from the request itself. */
+const ROUTE_PROPS = new Set(["params", "searchParams"]);
+
+/** `params`, `props.params` and the same for `searchParams`, parenthesised or not. */
+function isRouteProp(expression: ts.Expression): boolean {
+  let inner = expression;
+  while (ts.isParenthesizedExpression(inner)) inner = inner.expression;
+  if (ts.isIdentifier(inner)) return ROUTE_PROPS.has(inner.text);
+  if (ts.isPropertyAccessExpression(inner)) return ROUTE_PROPS.has(inner.name.text);
+  return false;
+}
+
+/**
+ * Whether a function's own body awaits something other than a route prop. A `for await` counts
+ * as awaiting data, and a function nested in the body is skipped, since it runs later or not at all.
+ */
+function awaitsBeyondRouteProps(fn: ts.Node): boolean {
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (found || ts.isFunctionLike(node)) return;
+    if (ts.isAwaitExpression(node) && !isRouteProp(node.expression)) {
+      found = true;
+      return;
+    }
+    if (ts.isForOfStatement(node) && node.awaitModifier !== undefined) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(fn, visit);
+  return found;
 }
 
 function importIsTypeOnly(declaration: ts.ImportDeclaration): boolean {
@@ -1398,6 +1439,7 @@ function parseFile(
   const environmentReads = new Set<string>();
   let hasDefaultExport = false;
   let hasAsyncDefaultExport = false;
+  let defaultExportAwaitsData = false;
   let extendedFetchCalls = 0;
   let plainFetchCalls = 0;
 
@@ -1444,11 +1486,17 @@ function parseFile(
       exportedTypeNames.push(node.name.text);
     } else if (ts.isExportAssignment(node)) {
       hasDefaultExport = true;
-      if (isAsyncFunctionExpression(node.expression)) hasAsyncDefaultExport = true;
+      if (isAsyncFunctionExpression(node.expression)) {
+        hasAsyncDefaultExport = true;
+        if (awaitsBeyondRouteProps(node.expression)) defaultExportAwaitsData = true;
+      }
     } else if (ts.isFunctionDeclaration(node) && isExported(node)) {
       if (isDefaultExported(node) || !node.name) {
         hasDefaultExport = true;
-        if (hasModifier(node, ts.SyntaxKind.AsyncKeyword)) hasAsyncDefaultExport = true;
+        if (hasModifier(node, ts.SyntaxKind.AsyncKeyword)) {
+          hasAsyncDefaultExport = true;
+          if (awaitsBeyondRouteProps(node)) defaultExportAwaitsData = true;
+        }
       } else exportedNames.push(node.name.text);
     } else if (ts.isVariableStatement(node) && isExported(node)) {
       for (const declaration of node.declarationList.declarations) {
@@ -1666,6 +1714,7 @@ function parseFile(
     exportedObjectKeys,
     hasDefaultExport,
     hasAsyncDefaultExport,
+    defaultExportAwaitsData,
     extendedFetchCalls,
     plainFetchCalls,
     calledIdentifiers,

@@ -682,6 +682,11 @@ export const PLAIN_FETCH_NOTE =
 
 const METADATA_EXPORTS = ["generateMetadata", "metadata"] as const;
 
+/** Whether a file declares the client directive in its prologue. */
+function declaresClient(context: PredicateContext, file: string): boolean {
+  return context.sources.byPath.get(file)?.fileDirectives.includes("use client") === true;
+}
+
 /** Whether a convention file exports either half of the metadata API. */
 function statesMetadata(context: PredicateContext, file: string | undefined): boolean {
   if (file === undefined) return false;
@@ -741,7 +746,14 @@ function pagesThatCannotVaryTheirTitle(context: PredicateContext): string[] {
     // The node's own layout wraps its page, so it counts as above it.
     const titled = titledAbove || statesMetadata(context, conventionFile(node, "layout"));
     const page = conventionFile(node, "page");
-    if (page !== undefined && dynamic && !titled && !statesMetadata(context, page)) {
+    // A client page cannot export either half of the metadata API, so it is not told to.
+    if (
+      page !== undefined &&
+      dynamic &&
+      !titled &&
+      !statesMetadata(context, page) &&
+      !declaresClient(context, page)
+    ) {
       found.push(page);
     }
     for (const child of node.children) walk(child, dynamic, titled);

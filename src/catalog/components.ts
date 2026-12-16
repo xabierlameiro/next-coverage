@@ -1,3 +1,4 @@
+import { readFlag } from "../collect/config.js";
 import type { JsxElementRecord } from "../collect/jsx.js";
 import { attributeLiteral, hasAttribute, isInternalPath, suppressesAt } from "../collect/jsx.js";
 import type { SourceFileRecord } from "../collect/sources.js";
@@ -55,12 +56,16 @@ function imageWouldApply(context: PredicateContext): Suggestion {
   // `img` behind a disable for this exact rule is therefore dropped before the file is named — but
   // only for this rule: a disable naming a different one, or naming none at all, says nothing about
   // this question and leaves the element reportable.
+  // With optimization off the component serves each file as it is: no resizing and no modern
+  // format, which is all the first two arguments promise. Only the deprecation still holds.
+  const unoptimized = readFlag(context.project.config, "images.unoptimized");
+  const optimizes = !(unoptimized.status === "resolved" && unoptimized.value === true);
   const rawImages = filesOf(
     productionElements(context, "img").filter(
       ({ file, element }) => !suppressesAt(file.lintSuppressions, NO_IMG_ELEMENT, element.line),
     ),
   );
-  if (rawImages.length > 0) {
+  if (optimizes && rawImages.length > 0) {
     return suggestion(
       rawImages,
       "these render a raw img element, so nothing resizes or lazy-loads it",
@@ -71,7 +76,7 @@ function imageWouldApply(context: PredicateContext): Suggestion {
   const fillWithoutSizes = productionElements(context, "Image").filter(
     ({ element }) => hasAttribute(element, "fill") && !hasAttribute(element, "sizes"),
   );
-  if (fillWithoutSizes.length > 0) {
+  if (optimizes && fillWithoutSizes.length > 0) {
     return suggestion(
       filesOf(fillWithoutSizes),
       "fill without sizes makes the browser assume the full viewport and fetch the largest variant",

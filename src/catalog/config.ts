@@ -18,7 +18,7 @@ import {
   readWebVitals,
 } from "../collect/defaults.js";
 import type { SurfaceEntry } from "../collect/docs.js";
-import { reaching } from "../collect/graph.js";
+import { reachedFromAny, reaching } from "../collect/graph.js";
 import { attributeLiteral, isInternalPath } from "../collect/jsx.js";
 import { isReexportOnly, readDependencyManifest, resolveDependency } from "../collect/packages.js";
 import { type Bundler, manifestsDeclaring } from "../collect/project.js";
@@ -80,8 +80,19 @@ const HMR_CACHE_PATHS = ["serverComponentsHmrCache", "experimental.serverCompone
  */
 function filesFetchingUncached(context: PredicateContext): string[] {
   const onTheServer = runsOnTheServer(context);
+  // The cache holds fetches made while Server Components render. A route handler is not one, so a
+  // fetch only route handlers reach is refetched on every request whatever the option says.
+  const rendering = context.tree.nodes.flatMap((node) =>
+    node.conventions
+      .filter(
+        (convention) => convention.name !== "route" && convention.skippedForFlag === undefined,
+      )
+      .map((convention) => convention.file),
+  );
+  const rendered = reachedFromAny(context.graph, rendering);
   return productionFiles(context.sources)
     .filter(onTheServer)
+    .filter((file) => rendered.has(file.path))
     .filter((file) => file.fetchCaches.some((value) => literalOf(value) === "no-store"))
     .map((file) => file.path);
 }

@@ -75,7 +75,7 @@ function surface(id: string, title = id): SurfaceEntry {
 
 const RSC = "file-conventions/route-segment-config";
 const PAGE = "export default function Page() { return null; }";
-const ASYNC_PAGE = "export default async function Page() { return null; }\n";
+const ASYNC_PAGE = "export default async function Page() { await load(); return null; }\n";
 const SUSPENDED_PAGE = `import { Suspense } from 'react';
 export default async function Page() {
   return <Suspense fallback={null}><div /></Suspense>;
@@ -602,6 +602,36 @@ describe("a streaming segment with no fallback", () => {
       "app/feed/page.tsx": ASYNC_PAGE,
     });
     expect(used.matched).toBe(true);
+    expect(wouldApply?.matched).toBe(false);
+  });
+
+  /**
+   * The framework resolves both route props from the request, so a page awaiting only them has
+   * no data wait to stream past. Three of the pages the audit of real projects disputed had this
+   * shape: cali.so's newsletter and AMA pages, and the same in storyden's docs.
+   */
+  it("should say nothing about a page that awaits only its route props", () => {
+    const { wouldApply } = verdicts({
+      "app/[id]/page.tsx":
+        "export default async function Page(props: any) {\n  const { id } = await props.params;\n  const q = await props.searchParams;\n  return null;\n}\n",
+      "app/plain/page.tsx": "export default async function Page() { return null; }\n",
+    });
+    expect(wouldApply?.matched).toBe(false);
+  });
+
+  it("should still suggest it when the page awaits data beside its params", () => {
+    const { wouldApply } = verdicts({
+      "app/[id]/page.tsx":
+        "export default async function Page({ params }: any) {\n  const { id } = await params;\n  const post = await getPost(id);\n  return null;\n}\n",
+    });
+    expect(wouldApply?.matched).toBe(true);
+  });
+
+  it("should not read an await inside a function the page only declares", () => {
+    const { wouldApply } = verdicts({
+      "app/feed/page.tsx":
+        "export default async function Page() {\n  const later = async () => { await load(); };\n  return null;\n}\n",
+    });
     expect(wouldApply?.matched).toBe(false);
   });
 

@@ -61,8 +61,7 @@ not-evaluated config/next-config-js/redirects
 not-evaluated config/next-config-js/rewrites
 not-evaluated config/next-config-js/sassOptions
 not-evaluated config/next-config-js/serverActions
-would-apply config/next-config-js/serverComponentsHmrCache
-  app/(site)/resume/route.ts
+not-evaluated config/next-config-js/serverComponentsHmrCache
 not-evaluated config/next-config-js/serverExternalPackages
 not-evaluated config/next-config-js/skipProxyUrlNormalize
 not-evaluated config/next-config-js/skipTrailingSlashRedirect

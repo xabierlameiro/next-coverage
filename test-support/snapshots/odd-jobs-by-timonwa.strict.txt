@@ -104,11 +104,6 @@ would-apply file-conventions/intercepting-routes
   src/app/(hub)/shop/[slug]
 used file-conventions/layout (11)
 used file-conventions/loading (1)
-  also would apply
-    src/app/(hub)/blog/[slug]/page.tsx → src/app/loading.tsx
-    src/app/(hub)/categories/[category]/page.tsx → src/app/loading.tsx
-    src/app/(hub)/newsletter/[slug]/page.tsx → src/app/loading.tsx
-    src/app/(hub)/shop/[slug]/page.tsx → src/app/loading.tsx
 used file-conventions/mdx-components (1)
 used file-conventions/metadata/app-icons (2)
 used file-conventions/metadata/manifest (1)

@@ -61,6 +61,7 @@ const BASE_RESULT: CoverageResult = {
   preset: "default",
   unmatchedDeclarations: 0,
   unresolvedValues: 0,
+  withheldTags: 0,
   modulesHeldUnread: [],
   boundaryLeaks: 0,
   clientClosure: 0,

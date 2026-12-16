@@ -83,6 +83,39 @@ describe("tag matching", () => {
     expect(ledger.unresolved).toBe(1);
   });
 
+  /**
+   * brianlovin/briOS invalidates every tag through `for (const tag of config.tags) revalidateTag(tag)`,
+   * and the eleven tags it produces were reported as invalidated by nobody.
+   */
+  it("should not report a tag as invalidated by nobody where an invalidation is passed a variable", () => {
+    const ledger = ledgerOf({
+      "app/a.ts": PRODUCE,
+      "app/b.ts":
+        "import { revalidateTag } from 'next/cache'\nexport const b = (tags) => { for (const tag of tags) revalidateTag(tag) }\n",
+    });
+    expect(ledger.orphanTags).toEqual([]);
+    expect(ledger.withheldTags).toBe(1);
+  });
+
+  it("should not report an invalidation as naming nothing where a tag is produced from a variable", () => {
+    const ledger = ledgerOf({
+      "app/a.ts": "import { cacheTag } from 'next/cache'\nexport const a = (id) => cacheTag(id)\n",
+      "app/b.ts": CONSUME,
+    });
+    expect(ledger.phantomTags).toEqual([]);
+    expect(ledger.withheldTags).toBe(1);
+  });
+
+  it("should still report the other side where only one side holds a variable", () => {
+    // A variable among the producers says nothing about whether a literal one is invalidated.
+    const ledger = ledgerOf({
+      "app/a.ts":
+        "import { cacheTag } from 'next/cache'\nexport const a = (id) => cacheTag('x', id)\n",
+    });
+    expect(values(ledger.orphanTags)).toEqual(["x"]);
+    expect(ledger.withheldTags).toBe(0);
+  });
+
   it("should accept updateTag as an invalidation", () => {
     const ledger = ledgerOf({
       "app/a.ts": PRODUCE,
@@ -262,8 +295,10 @@ describe("unresolved values", () => {
       "app/b.ts":
         "import { revalidateTag } from 'next/cache'\nexport const b = (t) => revalidateTag(t)\n",
     });
-    // The literal tag is still orphaned, and the computed one adds nothing either way.
-    expect(values(ledger.orphanTags)).toEqual(["x"]);
+    // The computed invalidation may name the literal tag, so it is withheld rather than orphaned.
+    // It was reported orphaned, which is the computed value making a real tag look unmatched.
+    expect(ledger.orphanTags).toEqual([]);
+    expect(ledger.withheldTags).toBe(1);
     expect(ledger.unresolved).toBe(1);
   });
 });

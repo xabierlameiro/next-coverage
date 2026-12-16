@@ -587,6 +587,11 @@ export function renderReport(analysed: CoverageResult, asked: RenderOptions): st
       `${plural(result.unresolvedValues, "value could", "values could")} not be read, so matching is not exhaustive`,
     );
   }
+  if (result.withheldTags > 0) {
+    notes.push(
+      `${plural(result.withheldTags, "tag is", "tags are")} not reported as unmatched, because a tag passed by value on the other side could name ${result.withheldTags === 1 ? "it" : "them"}`,
+    );
+  }
   const held = modulesHeldUnreadNote(result.modulesHeldUnread);
   if (held !== undefined) notes.push(held);
   if (result.clientClosure > 0) {
@@ -855,6 +860,11 @@ export function renderFindings(analysed: CoverageResult, asked: RenderOptions): 
   const skipped = skippedLinksNote(result.skippedLinks);
   if (skipped !== undefined) notes.push(skipped);
   notes.push(...removedOptionNotes(result.removedOptions));
+  if (result.withheldTags > 0) {
+    notes.push(
+      `${plural(result.withheldTags, "tag is", "tags are")} not reported as unmatched, because a tag passed by value on the other side could name ${result.withheldTags === 1 ? "it" : "them"}`,
+    );
+  }
   const held = modulesHeldUnreadNote(result.modulesHeldUnread);
   if (held !== undefined) notes.push(held);
   // Kept from the full report's footer because it is the one disclosure about something the run

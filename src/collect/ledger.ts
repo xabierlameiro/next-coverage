@@ -77,6 +77,12 @@ export type Ledger = {
   readonly undeclaredPackages: ReadonlyMap<string, readonly Declaration[]>;
   /** Values excluded because they are not literals. Disclosed so the match is not read as total. */
   readonly unresolved: number;
+  /**
+   * Tags left unreported as unmatched because the other side holds a value this cannot read. An
+   * invalidation passed a variable may name any tag, so no tag can be said to be invalidated by
+   * nobody; the same holds the other way for a tag produced from a variable.
+   */
+  readonly withheldTags: number;
 };
 
 function addTo(index: Map<string, Set<string>>, value: string, file: string): void {
@@ -210,12 +216,15 @@ export function buildLedger(
   const consumed = new Map<string, Set<string>>();
   const paths = new Map<string, Set<string>>();
   let unresolved = 0;
+  let unreadProduced = 0;
+  let unreadConsumed = 0;
 
   // Every argument, not the first: `cacheTag('a', 'b')` produces both, and reading one reported
   // an invalidation of the other as naming a tag nobody produces.
   for (const { file, call } of callsResolvedTo(sources, CACHE_MODULE, TAG_PRODUCER)) {
     const { literals, unresolved: skipped } = tagsIn(call.args);
     unresolved += skipped;
+    unreadProduced += skipped;
     for (const tag of literals) addTo(produced, tag, file.path);
   }
 
@@ -224,6 +233,7 @@ export function buildLedger(
   for (const { file, call } of callsResolvedTo(sources, CACHE_MODULE, OPTION_TAG_PRODUCER)) {
     const { literals, unresolved: skipped } = tagsIn(call.optionTags);
     unresolved += skipped;
+    unreadProduced += skipped;
     for (const tag of literals) addTo(produced, tag, file.path);
   }
 
@@ -232,6 +242,7 @@ export function buildLedger(
   for (const file of sources.files) {
     const { literals, unresolved: skipped } = tagsIn(file.fetchTags);
     unresolved += skipped;
+    unreadProduced += skipped;
     for (const tag of literals) addTo(produced, tag, file.path);
   }
 
@@ -239,6 +250,7 @@ export function buildLedger(
     for (const { file, call } of callsResolvedTo(sources, CACHE_MODULE, consumer)) {
       const { literals, unresolved: skipped } = literalsOf(call.args);
       unresolved += skipped;
+      unreadConsumed += skipped;
       for (const tag of literals) addTo(consumed, tag, file.path);
     }
   }
@@ -253,9 +265,17 @@ export function buildLedger(
   const servedPaths = new Set([...paths.keys()].filter((path) => isServedByAnyRoute(path, routes)));
 
   const packages = undeclaredPackagesOf(project);
+  // brianlovin/briOS invalidates through `for (const tag of config.tags) revalidateTag(tag)`, and
+  // every tag that loop names was reported as invalidated by nobody.
+  const orphanTags = declarationsOf(produced, new Set(consumed.keys()));
+  const phantomTags = declarationsOf(consumed, new Set(produced.keys()));
+  const withholdOrphans = unreadConsumed > 0;
+  const withholdPhantoms = unreadProduced > 0;
   return {
-    orphanTags: declarationsOf(produced, new Set(consumed.keys())),
-    phantomTags: declarationsOf(consumed, new Set(produced.keys())),
+    orphanTags: withholdOrphans ? [] : orphanTags,
+    phantomTags: withholdPhantoms ? [] : phantomTags,
+    withheldTags:
+      (withholdOrphans ? orphanTags.length : 0) + (withholdPhantoms ? phantomTags.length : 0),
     unmatchedPaths: declarationsOf(paths, servedPaths),
     undeclaredPackages: packages.found,
     unresolved: unresolved + packages.unresolved,
@@ -268,4 +288,5 @@ export const EMPTY_LEDGER: Ledger = {
   phantomTags: [],
   unmatchedPaths: [],
   unresolved: 0,
+  withheldTags: 0,
 };

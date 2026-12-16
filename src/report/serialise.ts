@@ -257,6 +257,7 @@ export type SerialisedTotals = {
   readonly partiallyAdopted: number;
   readonly unmatchedDeclarations: number;
   readonly unresolvedValues: number;
+  readonly withheldTags: number;
   /**
    * Files holding a module of the framework whole, as a namespace or through `import()`, in a form
    * whose uses were not read, relative to the project, each with the modules. Always present, so
@@ -719,6 +720,7 @@ function serialiseTotals(result: CoverageResult): SerialisedTotals {
     partiallyAdopted: result.partiallyAdopted,
     unmatchedDeclarations: result.unmatchedDeclarations,
     unresolvedValues: result.unresolvedValues,
+    withheldTags: result.withheldTags,
     modulesHeldUnread: result.modulesHeldUnread,
     clientClosure: result.clientClosure,
     placedElsewhere: result.placedElsewhere,

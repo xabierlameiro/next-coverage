@@ -60,6 +60,7 @@ const RESULT: CoverageResult = {
   preset: "default",
   unmatchedDeclarations: 0,
   unresolvedValues: 0,
+  withheldTags: 0,
   modulesHeldUnread: [],
   boundaryLeaks: 0,
   clientClosure: 0,
@@ -99,6 +100,7 @@ const WITH_UNMATCHED: CoverageResult = {
   ],
   unmatchedDeclarations: 1,
   unresolvedValues: 3,
+  withheldTags: 0,
 };
 
 describe("unmatched declarations", () => {
@@ -122,6 +124,13 @@ describe("unmatched declarations", () => {
     for (const banned of ["is wrong", "you should", "must fix", "should be removed", "is a bug"]) {
       expect(output).not.toContain(banned);
     }
+  });
+
+  it("should disclose tags withheld because the other side could not be read", () => {
+    const output = renderReport({ ...WITH_UNMATCHED, withheldTags: 2 }, OPTIONS);
+    expect(output).toContain(
+      "2 tags are not reported as unmatched, because a tag passed by value on the other side could name them",
+    );
   });
 
   it("should disclose the counts of unmatched and unreadable values", () => {
@@ -413,6 +422,7 @@ describe("report rendering", () => {
       ...RESULT,
       unmatchedDeclarations: 1,
       unresolvedValues: 1,
+      withheldTags: 0,
       clientClosure: 1,
       clientReachedWithoutDeclaring: 1,
       unresolvedSpecifiers: 1,

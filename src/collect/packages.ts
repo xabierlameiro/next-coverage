@@ -79,12 +79,16 @@ export function resolveDependency(root: string, specifier: string): Resolved<str
  * importer reaches. Only its root condition is read, and only where that resolves to a string:
  * a conditional map naming a different file per runtime states more than one entry, and picking
  * one of them would report on a module the project may never load.
+ *
+ * A subpath (`./server` for `next-intl/server`) is read the same way off its own key. Only a key the
+ * map writes out is followed: a wildcard pattern and a package with no `exports` leave the subpath
+ * unnamed, and guessing a file for it would parse a module the import may not reach.
  */
-function entryPathOf(manifest: Record<string, unknown>): string | undefined {
+function entryPathOf(manifest: Record<string, unknown>, subpath: string): string | undefined {
   const exports = manifest.exports;
-  if (typeof exports === "string") return exports;
+  if (typeof exports === "string") return subpath === "." ? exports : undefined;
   if (exports !== null && typeof exports === "object") {
-    const root = (exports as Record<string, unknown>)["."];
+    const root = (exports as Record<string, unknown>)[subpath];
     if (typeof root === "string") return root;
     if (root !== null && typeof root === "object") {
       const conditions = root as Record<string, unknown>;
@@ -95,7 +99,7 @@ function entryPathOf(manifest: Record<string, unknown>): string | undefined {
     }
     return undefined;
   }
-  return typeof manifest.main === "string" ? manifest.main : undefined;
+  return subpath === "." && typeof manifest.main === "string" ? manifest.main : undefined;
 }
 
 /**
@@ -106,7 +110,10 @@ function entryPathOf(manifest: Record<string, unknown>): string | undefined {
  * manifest does not name leaves nothing to parse, and the read is unresolved rather than falling
  * back to a conventional file name the package never wrote.
  */
-export function readDependencyManifest(directory: string): Resolved<DependencyManifest> {
+export function readDependencyManifest(
+  directory: string,
+  subpath = ".",
+): Resolved<DependencyManifest> {
   const path = join(directory, "package.json");
   const parsed = readJson(path);
   if (parsed === null || typeof parsed !== "object") {
@@ -114,9 +121,9 @@ export function readDependencyManifest(directory: string): Resolved<DependencyMa
   }
   const manifest = parsed as Record<string, unknown>;
 
-  const entry = entryPathOf(manifest);
+  const entry = entryPathOf(manifest, subpath);
   if (entry === undefined) {
-    return unresolved(`${path} names no entry module through 'exports' or 'main'`);
+    return unresolved(`${path} names no entry module for '${subpath}' through 'exports' or 'main'`);
   }
 
   const resolvedEntry = resolvePath(directory, entry);

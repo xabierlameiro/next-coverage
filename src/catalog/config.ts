@@ -673,16 +673,18 @@ function declaresNativeAddon(root: string, name: string): boolean {
 }
 
 /**
- * Whether an installed dependency's entry module is nothing but re-exports.
+ * Whether the module a specifier names in an installed dependency is nothing but re-exports: the
+ * package's entry for a bare name, the `exports` key it writes for a subpath.
  *
  * Two files, both named by the dependency: the manifest, and the entry it points at. Declining at
  * either step answers `false`, so a package whose entry is a conditional map or will not parse is
  * left alone rather than guessed at.
  */
-function entryIsReexportOnly(root: string, name: string): boolean {
+function entryIsReexportOnly(root: string, name: string, specifier: string): boolean {
   const directory = resolveDependency(root, name);
   if (directory.status !== "resolved") return false;
-  const manifest = readDependencyManifest(directory.value);
+  const subpath = specifier === name ? "." : `.${specifier.slice(name.length)}`;
+  const manifest = readDependencyManifest(directory.value, subpath);
   if (manifest.status !== "resolved") return false;
   const barrel = isReexportOnly(manifest.value.entry);
   return barrel.status === "resolved" && barrel.value;
@@ -901,8 +903,11 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
           }
           const name = packageNameOf(specifier);
           if (!candidate(specifier, name)) continue;
-          if (!barrels.has(name) && !entryIsReexportOnly(root, name)) continue;
-          barrels.add(name);
+          // The module read is the one the specifier names. Measured: the package root was read
+          // for `@anthropic-ai/sdk/helpers/zod`, which names one module and never goes through
+          // the root barrel; `next-intl/server` is a barrel of its own.
+          if (!barrels.has(specifier) && !entryIsReexportOnly(root, name, specifier)) continue;
+          barrels.add(specifier);
           files.add(file.path);
         }
       }

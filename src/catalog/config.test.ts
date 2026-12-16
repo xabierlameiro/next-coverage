@@ -2753,6 +2753,35 @@ describe("the cache, expiry and request-handling family, reopened", () => {
     });
   });
 
+  it.each([
+    "agentFeedback",
+    "agentRules",
+    "agentUpgrade",
+    "enablePrerenderSourceMaps",
+    "skipProxyUrlNormalize",
+    "skipTrailingSlashRedirect",
+    "turbopackLazyDynamicImports",
+    "turbopackLazyDynamicImportsSSR",
+    "turbopackPluginRuntimeStrategy",
+  ])("should record %s as examined against 16.5.2 with no condition", (option) => {
+    const predicates = configOptionPredicate(surface(idOf(option)));
+    const silence = predicates?.noSuggestion;
+    expect(silence?.kind).toBe("examined");
+    if (silence?.kind !== "examined") return;
+    expect(silence.measuredAgainst).toBe("16.5.2");
+    expect(predicates?.wouldApplyStrict).toBeUndefined();
+  });
+
+  it("should report skipProxyUrlNormalize as used through its deprecated alias", () => {
+    const entry = surface(idOf("skipProxyUrlNormalize"));
+    const context = project({
+      "next.config.ts": "export default { skipMiddlewareUrlNormalize: true };",
+    });
+    const verdict = configOptionPredicate(entry)?.detectUsed(context, entry);
+    expect(verdict?.matched).toBe(true);
+    expect(verdict?.note).toBe("configured through skipMiddlewareUrlNormalize");
+  });
+
   describe("turbopackGc is examined and produces no condition", () => {
     it("should record that garbage collection is already on by default", () => {
       const predicates = configOptionPredicate(surface(idOf("turbopackGc")));

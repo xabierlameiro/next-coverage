@@ -2697,7 +2697,8 @@ const CACHE_DIRECTIVES = ["use cache", "use cache: private", "use cache: remote"
  *
  * `configOptionPredicate` builds its lookup from the page name, which is right for almost every
  * page and wrong for these: a project configuring `cacheHandler` was reporting nothing for the
- * page that documents it. Two of them are renames and two document several keys each.
+ * page that documents it. Two of them are renames and two document several keys each. One more is
+ * its own key and keeps a deprecated alias, so it lists both.
  *
  * Sourced from each page's examples, checked against `config-shared.d.ts` in both installed
  * fixtures — a page naming a key the type does not declare gets no mapping, because a page and a
@@ -2724,6 +2725,9 @@ const PAGE_KEYS: Readonly<Record<string, readonly string[]>> = {
     "experimental.turbopackFileSystemCacheForDev",
     "experimental.turbopackFileSystemCacheForBuild",
   ],
+  // The page is its key, and its former name still works: `config.js` copies
+  // `skipMiddlewareUrlNormalize` onto it when only the old one is set.
+  skipProxyUrlNormalize: ["skipProxyUrlNormalize", "skipMiddlewareUrlNormalize"],
 };
 
 /**
@@ -2768,13 +2772,12 @@ const CONDITIONS_FOR_DERIVED_PAGES: Readonly<Record<string, SuggestionPredicate>
 /**
  * Refusals authored for pages the derived predicate answers for.
  *
- * Two pages belong to the bundler family by subject and sat outside its count by oversight. They
- * needed an examination, not a predicate: the reading each would rest on is unavailable or answers
- * a different question, so each ends in a refusal. Written here rather than as authored entries so
- * the derived `detectUsed` keeps answering — a page whose name is not its key reports through
- * `PAGE_KEYS`, and the refusal changes the verdict rather than the mapping.
+ * Each page here needed an examination, not a predicate: the reading it would rest on is
+ * unavailable or answers a different question, so it ends in a refusal. Written here rather than as
+ * authored entries so the derived `detectUsed` keeps answering — a page whose name is not its key
+ * reports through `PAGE_KEYS`, and the refusal changes the verdict rather than the mapping.
  *
- * Neither is a reopening. Both carried the group's sentence, which is an abstention about a group
+ * None is a reopening. Each carried the group's sentence, which is an abstention about a group
  * rather than a measurement about an entry, so there is nothing to copy into a `reopenedFrom` and
  * assembly refuses one.
  */
@@ -2816,6 +2819,90 @@ const EXAMINED_WITHOUT_A_CONDITION: Readonly<Record<string, PredicateSet["noSugg
       "off, so an unset option is already the state a would-apply would argue for; on 16.4 and " +
       "earlier it defaulted to off and the page named no situation that calls for it, and the " +
       "growth it answers is of a cache directory on the machine, which the scan does not read",
+  },
+  agentFeedback: {
+    kind: "examined",
+    measuredAgainst: "16.5.2",
+    failed: "condition",
+    condition: "a developer who wants their coding agent to draft Next.js issue reports for review",
+    outcome:
+      "the option opts one developer's next dev into a feedback flow that also needs telemetry on and does not run in CI, " +
+      "so what it answers is a preference of whoever runs the dev server, which nothing in the source records",
+  },
+  agentRules: {
+    kind: "examined",
+    measuredAgainst: "16.5.2",
+    failed: "condition",
+    condition:
+      "a project whose coding agents should read the documentation bundled with the installed version",
+    outcome:
+      "the option is on by default and the page's actionable sentence turns it off, so an unset option is " +
+      "already the state a would-apply would argue for; turning it off is a choice about AGENTS.md, not a gap",
+  },
+  agentUpgrade: {
+    kind: "examined",
+    measuredAgainst: "16.5.2",
+    failed: "condition",
+    condition:
+      "a project whose upgrade reminders should follow a policy other than security advisories",
+    outcome:
+      "the default already reminds on security advisories, and choosing latest or false is a team's release " +
+      "policy, which the source does not state; the reminders run on the machine at dev and build time",
+  },
+  enablePrerenderSourceMaps: {
+    kind: "examined",
+    measuredAgainst: "16.5.2",
+    failed: "condition",
+    condition: "a build whose memory use calls for turning off source maps during prerendering",
+    outcome:
+      "the option is on by default from 16.3.0 and the page's actionable sentence turns it off to save build memory, " +
+      "which answers the machine the build runs on rather than the source, and costs readable prerender errors",
+  },
+  skipProxyUrlNormalize: {
+    kind: "examined",
+    measuredAgainst: "16.5.2",
+    failed: "condition",
+    condition:
+      "a proxy that has to read the request as the client sent it, internal parameters and headers included",
+    outcome:
+      "the page says most projects do not need it and warns against branching on the internal navigation headers, " +
+      "so a proxy reading them is a pattern the page discourages rather than one the option should enable",
+  },
+  skipTrailingSlashRedirect: {
+    kind: "examined",
+    measuredAgainst: "16.5.2",
+    failed: "condition",
+    condition: "a project that handles trailing slashes itself in a proxy",
+    outcome:
+      "the only reading would be the proxy's own slash handling, which only works once the option is already set, " +
+      "and the page says most projects do not need it; serving both forms is a choice it warns costs a second URL per page",
+  },
+  turbopackLazyDynamicImports: {
+    kind: "examined",
+    measuredAgainst: "16.5.2",
+    failed: "condition",
+    condition: "a project whose next dev compiles client-side dynamic imports it seldom reaches",
+    outcome:
+      "the option changes only when next dev compiles a module, not what the app does, and it moves errors in a " +
+      "deferred module to first use; how much of the app a session reaches is a property of the session",
+  },
+  turbopackLazyDynamicImportsSSR: {
+    kind: "examined",
+    measuredAgainst: "16.5.2",
+    failed: "condition",
+    condition: "a project whose next dev compiles server-side dynamic imports it seldom renders",
+    outcome:
+      "the option changes only when next dev compiles a module, not what the app does, and production builds are " +
+      "unchanged; how much of the app a session renders is a property of the session",
+  },
+  turbopackPluginRuntimeStrategy: {
+    kind: "examined",
+    measuredAgainst: "16.5.2",
+    failed: "condition",
+    condition: "a project whose loaders, Babel or PostCSS would run cheaper in worker threads",
+    outcome:
+      "the choice is about the Node.js version on the machine, where worker threads can abort the process from " +
+      "24.13.1 and Next.js falls back to child processes, so it answers the machine rather than the source",
   },
   instrumentationInject: {
     kind: "examined",

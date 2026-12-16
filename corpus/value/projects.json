@@ -1,0 +1,62 @@
+{
+  "AienTech__dossier": {
+    "repo": "AienTech/dossier",
+    "commit": "4810ce947a132941817d8b5eedad8906f440cb2f",
+    "app": "."
+  },
+  "CaliCastle__cali.so": {
+    "repo": "CaliCastle/cali.so",
+    "commit": "653615ff9266f3cbe93321c2d8a3da4058b08bb6",
+    "app": "."
+  },
+  "VladSez__easy-invoice-pdf": {
+    "repo": "VladSez/easy-invoice-pdf",
+    "commit": "5f83e79be906eb2c88c1208a3aec054b641886e0",
+    "app": "."
+  },
+  "brianlovin__briOS": {
+    "repo": "brianlovin/briOS",
+    "commit": "7ca50046511e38c9671bffec5b2a4a0896a66491",
+    "app": "."
+  },
+  "ethereum__ethereum-org-website": {
+    "repo": "ethereum/ethereum-org-website",
+    "commit": "0471bc6c9413a51df76d2fd7b69167f1c92ff274",
+    "app": "."
+  },
+  "gitroomhq__postiz-app": {
+    "repo": "gitroomhq/postiz-app",
+    "commit": "1a298a3f002df142afe0cf9cbc739c5e471dd88a",
+    "app": "apps/frontend"
+  },
+  "hackerai-tech__hackerai": {
+    "repo": "hackerai-tech/hackerai",
+    "commit": "f693f80c76b8390238e88a15d52c1f2c58f3a0c5",
+    "app": "."
+  },
+  "jqlang__playground": {
+    "repo": "jqlang/playground",
+    "commit": "726026b43a990d5b43d6386da1c3b78cc55350e3",
+    "app": "."
+  },
+  "lingdojo__kana-dojo": {
+    "repo": "lingdojo/kana-dojo",
+    "commit": "f142a0fb32cf18bc5093d8e5a5d786eec19f3091",
+    "app": "."
+  },
+  "sadmann7__tablecn": {
+    "repo": "sadmann7/tablecn",
+    "commit": "f8545c28d0fbbb1a4e13a8e93ec8cc417eac8cd9",
+    "app": "."
+  },
+  "simstudioai__sim": {
+    "repo": "simstudioai/sim",
+    "commit": "2b8b77aeed91f0a74e39fad7da066fedc96cdea9",
+    "app": "apps/sim"
+  },
+  "spliit-app__spliit": {
+    "repo": "spliit-app/spliit",
+    "commit": "f293974bb3f0da063c1ced76a4abeb48eddee1e3",
+    "app": "."
+  }
+}

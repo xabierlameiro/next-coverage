@@ -1,6 +1,12 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, sep } from "node:path";
-import { readFlag, readFlagKeys, readFlagList, readFlagPresence } from "../collect/config.js";
+import {
+  readFlag,
+  readFlagKeys,
+  readFlagList,
+  readFlagPresence,
+  readPlaywrightConfig,
+} from "../collect/config.js";
 import { proxyFiles } from "../collect/conventions.js";
 import {
   readCacheProfiles,
@@ -2730,6 +2736,67 @@ const PAGE_KEYS: Readonly<Record<string, readonly string[]>> = {
   skipProxyUrlNormalize: ["skipProxyUrlNormalize", "skipMiddlewareUrlNormalize"],
 };
 
+/** The scripts the root manifest declares, or none where it cannot be read. */
+function manifestScripts(root: string): Readonly<Record<string, string>> {
+  try {
+    const manifest: unknown = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+    if (manifest === null || typeof manifest !== "object") return {};
+    const scripts = (manifest as { scripts?: unknown }).scripts;
+    if (scripts === null || typeof scripts !== "object") return {};
+    return Object.fromEntries(
+      Object.entries(scripts).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * A package manager running a script by name: `pnpm start`, `npm run start`, `yarn start`. The
+ * name has to come first, so `pnpm --filter web start`, which runs another package's script, is
+ * not read as the root one.
+ */
+const SCRIPT_RUNNER = /^(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?([\w:.-]+)(?:\s|$)/;
+
+/**
+ * Whether a shell command starts the production server, following the scripts it runs by name.
+ * Split on the shell's list operators so `pnpm build && pnpm start` is read one command at a time;
+ * a leading `NAME=value` sets the environment and is not the command.
+ */
+function startsProductionServer(
+  command: string,
+  scripts: Readonly<Record<string, string>>,
+  depth = 0,
+): boolean {
+  if (depth > 3) return false;
+  return command.split(/&&|\|\||;/).some((part) => {
+    const words = part.trim().split(/\s+/);
+    while (words.length > 0 && /^[A-Z_][A-Z0-9_]*=/.test(words[0] ?? "")) words.shift();
+    const line = words.join(" ");
+    if (/(?:^|\s)next\s+start(?:\s|$)/.test(line)) return true;
+    if (/(?:^|\s)node\s+\S*\.next\/standalone\/server\.js(?:\s|$)/.test(line)) return true;
+    const script = SCRIPT_RUNNER.exec(line)?.[1];
+    const body = script === undefined ? undefined : scripts[script];
+    return body !== undefined && startsProductionServer(body, scripts, depth + 1);
+  });
+}
+
+/** Files that import `instant` from `@next/playwright`, which only pauses where the API is served. */
+function filesUsingInstant(context: PredicateContext): string[] {
+  return context.sources.files
+    .filter((file) =>
+      (file.imports.get("@next/playwright") ?? []).some(
+        (binding) => binding.imported === "instant" && !binding.typeOnly,
+      ),
+    )
+    .map((file) => file.path)
+    .sort();
+}
+
+const TESTING_API_PATHS = ["experimental.exposeTestingApiInProductionBuild"];
+
 /**
  * Conditions authored for pages the derived predicate answers for.
  *
@@ -2755,6 +2822,30 @@ const CONDITIONS_FOR_DERIVED_PAGES: Readonly<Record<string, SuggestionPredicate>
   // in-memory one; the page states the singular's caches are untouched by that. The finding names
   // both keys and stops there — whether those caches ought to be shared or persisted is the
   // deployment fact this family declines everywhere else.
+  // Measured on 16.5.2 with cacheComponents on: under next start without the option, instant()
+  // sets its cookie and nothing reads it, so request-time content streams in during the callback;
+  // with the option set for both build and start the fallback holds until the callback returns.
+  // next dev pauses without it. So the reading is a Playwright web server that starts the
+  // production server. A suite run against a deployed URL starts no server here and is not read.
+  exposeTestingApiInProductionBuild: (context): Suggestion => {
+    const configPath = context.project.config?.path;
+    if (configPath === undefined || !isEnabled(context, CACHE_COMPONENTS_PATHS)) return NO_MATCH;
+    if (!isDefinitelyUnset(context, TESTING_API_PATHS)) return NO_MATCH;
+    const tests = filesUsingInstant(context);
+    if (tests.length === 0) return NO_MATCH;
+    const playwright = readPlaywrightConfig(context.project.root);
+    const command = readFlag(playwright, "webServer.command");
+    if (playwright === undefined || command.status !== "resolved") return NO_MATCH;
+    if (typeof command.value !== "string") return NO_MATCH;
+    if (!startsProductionServer(command.value, manifestScripts(context.project.root))) {
+      return NO_MATCH;
+    }
+    return suggest(
+      [configPath, playwright.path, ...tests],
+      "instant() from @next/playwright is called and the Playwright web server starts next start, with this option unset",
+      "the production test server serves the testing API, so instant() holds request-time content during its callback instead of letting it stream in, which is what the assertions inside it check",
+    );
+  },
   incrementalCacheHandlerPath: (context): Suggestion => {
     const configPath = context.project.config?.path;
     if (configPath === undefined) return NO_MATCH;

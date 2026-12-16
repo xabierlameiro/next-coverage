@@ -380,6 +380,25 @@ export function readNextConfig(
   };
 }
 
+const PLAYWRIGHT_CONFIG_FILENAMES = [
+  "playwright.config.ts",
+  "playwright.config.mts",
+  "playwright.config.cts",
+  "playwright.config.js",
+  "playwright.config.mjs",
+  "playwright.config.cjs",
+];
+
+/**
+ * The Playwright config at the project root, read with the same walk as `next.config`: its
+ * `defineConfig(...)` call is a wrapper like any plugin, and `readFlag` answers from it unchanged.
+ */
+export function readPlaywrightConfig(projectRoot: string): NextConfigSource | undefined {
+  const read = readConfigObject(projectRoot, PLAYWRIGHT_CONFIG_FILENAMES, "playwright.config");
+  if (read === undefined) return undefined;
+  return { path: read.path, object: read.object, importedObjects: new Map() };
+}
+
 /**
  * Whether the file binds this name anywhere of its own — at the top level, inside a function, or by
  * assigning to it. Any of the three means a spread of the name may not be the import, and the whole
@@ -524,10 +543,12 @@ function syntaxErrorIn(source: ts.SourceFile): string | undefined {
 
 function readConfigObject(
   projectRoot: string,
+  filenames: readonly string[] = CONFIG_FILENAMES,
+  label = "next.config",
 ):
   | { path: string; object: Resolved<ts.ObjectLiteralExpression>; source: ts.SourceFile }
   | undefined {
-  const found = CONFIG_FILENAMES.map((name) => join(projectRoot, name)).find((p) => existsSync(p));
+  const found = filenames.map((name) => join(projectRoot, name)).find((p) => existsSync(p));
   if (!found) return undefined;
 
   const source = ts.createSourceFile(
@@ -542,7 +563,7 @@ function readConfigObject(
     return {
       path: found,
       source,
-      object: unresolved(`next.config has a syntax error: ${syntaxError}`),
+      object: unresolved(`${label} has a syntax error: ${syntaxError}`),
     };
   }
 
@@ -551,9 +572,7 @@ function readConfigObject(
     return {
       path: found,
       source,
-      object: unresolved(
-        "next.config has neither a default export nor a module.exports assignment",
-      ),
+      object: unresolved(`${label} has neither a default export nor a module.exports assignment`),
     };
   }
 

@@ -2675,6 +2675,77 @@ describe("the cache, expiry and request-handling family, reopened", () => {
     });
   });
 
+  describe("exposeTestingApiInProductionBuild reads the test server instant() runs against", () => {
+    const suggested = (files: Record<string, string>) => {
+      const entry = surface(idOf("exposeTestingApiInProductionBuild"));
+      return configOptionPredicate(entry)?.wouldApplyStrict?.(project(files), entry);
+    };
+    const spec = [
+      'import { test } from "@playwright/test";',
+      'import { instant } from "@next/playwright";',
+      'test("shell", async ({ page }) => { await instant(page, async () => {}); });',
+    ].join("\n");
+    const playwright = (command: string) =>
+      `import { defineConfig } from "@playwright/test";\nexport default defineConfig({ webServer: { command: ${JSON.stringify(command)}, port: 3000 } });`;
+    const base = (command: string, scripts: Record<string, string> = {}) => ({
+      "next.config.ts": "export default { cacheComponents: true };",
+      "e2e/shell.spec.ts": spec,
+      "playwright.config.ts": playwright(command),
+      "package.json": JSON.stringify({ scripts }),
+    });
+
+    it.each([
+      ["next build && next start", {}],
+      ["pnpm build && pnpm start", { build: "next build", start: "next start" }],
+      ["npm run serve", { serve: "PORT=3000 next start -p 3000" }],
+      ["node .next/standalone/server.js", {}],
+    ])("should suggest it where the web server runs %s", (command, scripts) => {
+      const found = suggested(base(command, scripts));
+      expect(found?.matched).toBe(true);
+      expect(found?.evidence.some((path) => path.endsWith("shell.spec.ts"))).toBe(true);
+      expect(found?.evidence.some((path) => path.endsWith("playwright.config.ts"))).toBe(true);
+    });
+
+    it.each([
+      ["next dev", {}],
+      ["pnpm dev", { dev: "next dev" }],
+      ["pnpm --filter web start", { start: "next start" }],
+    ])("should say nothing where the web server runs %s", (command, scripts) => {
+      expect(suggested(base(command, scripts))?.matched).toBe(false);
+    });
+
+    it("should say nothing where the option is set, even from the environment", () => {
+      const files = {
+        ...base("next start"),
+        "next.config.ts":
+          "export default { cacheComponents: true, experimental: { exposeTestingApiInProductionBuild: process.env.E2E === '1' } };",
+      };
+      expect(suggested(files)?.matched).toBe(false);
+    });
+
+    it("should say nothing without cacheComponents, which instant() needs", () => {
+      expect(
+        suggested({ ...base("next start"), "next.config.ts": "export default {};" })?.matched,
+      ).toBe(false);
+    });
+
+    it("should say nothing where no test calls instant()", () => {
+      const files = {
+        ...base("next start"),
+        "e2e/shell.spec.ts": 'import { test } from "@playwright/test";',
+      };
+      expect(suggested(files)?.matched).toBe(false);
+    });
+
+    it("should say nothing where Playwright starts no server, as against a deployed URL", () => {
+      const files = {
+        ...base("next start"),
+        "playwright.config.ts": "export default { use: { baseURL: process.env.BASE_URL } };",
+      };
+      expect(suggested(files)?.matched).toBe(false);
+    });
+  });
+
   describe("incrementalCacheHandlerPath reads the handler the project did configure", () => {
     const derivedVerdict = (files: Record<string, string>) => {
       const id = idOf("incrementalCacheHandlerPath");

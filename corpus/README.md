@@ -25,6 +25,11 @@ constraint that could not be exercised because no public repository installs Typ
 every pass had measured without `--strict` — which made 51 conditions look dead
 when a flag was withholding them.
 
+## Whether the suggestions are worth acting on
+
+[`value/`](value/README.md) judges every default-preset suggestion on twelve of these projects
+against a fixed rubric. One in 76 would be adopted.
+
 ## Running it
 
 ```bash

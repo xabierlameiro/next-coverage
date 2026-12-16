@@ -395,12 +395,18 @@ export function turbopackGcDefault(raw: string | undefined): boolean | undefined
   const end = raw.indexOf("result.experimental.turbopackGcOptions = turbopackGcOptions", start);
   if (end === -1) return undefined;
   const block = raw.slice(start, end);
-  const unset =
-    /\} else \{\s*(?:\/\/[^\n]*\s*)*turbopackGcOptions = (\{\}|undefined);\s*\}\s*;?\s*$/.exec(
-      block,
-    )?.[1];
-  if (unset === "{}") return true;
-  if (unset === "undefined") return false;
+  const branch = block.lastIndexOf("} else {");
+  if (branch === -1) return undefined;
+  const lines = block
+    .slice(branch + "} else {".length)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !line.startsWith("//"));
+  const [assignment, ...rest] = lines;
+  const closing = rest.join("");
+  if (closing !== "}" && closing !== "};") return undefined;
+  if (assignment === "turbopackGcOptions = {};") return true;
+  if (assignment === "turbopackGcOptions = undefined;") return false;
   return undefined;
 }
 

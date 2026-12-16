@@ -3,6 +3,7 @@ import { dirname, join, parse as parsePath, resolve as resolvePath } from "node:
 import { parse as parseYaml } from "yaml";
 import { type Resolved, resolved, type StopReason, unresolved } from "../types.js";
 import {
+  NEXT_CONFIG_FILENAMES,
   type NextConfigSource,
   type PackageDirectoryResolver,
   readNextConfig,
@@ -220,8 +221,61 @@ export function packageNameAt(directory: string): string | undefined {
 }
 
 export function declaredPackagesAt(root: string): ReadonlySet<string> | undefined {
-  const declared = declaredPackagesOf(readPackageJson(join(root, "package.json")));
+  const declared = declaredPackagesFrom(root);
   return declared.status === "resolved" ? declared.value : undefined;
+}
+
+/**
+ * What a directory's own manifest declares, together with every manifest above it up to the
+ * workspace root. A member resolves a package its root declares through the root's `node_modules`,
+ * which is where the package manager installs it, so a member that leaves its dependencies to the
+ * root — postiz's `apps/frontend` declares none — has them all the same. Outside a workspace only
+ * the directory's own manifest counts: nothing installs a stray ancestor's dependencies.
+ *
+ * Unresolved when the directory's own manifest cannot be read, as before: an ancestor does not
+ * stand in for a manifest that is missing.
+ */
+function declaredPackagesFrom(directory: string): Resolved<ReadonlySet<string>> {
+  const [own, ...above] = manifestChain(directory);
+  const declared = declaredPackagesOf(readPackageJson(own ?? join(directory, "package.json")));
+  if (declared.status !== "resolved") return declared;
+  const names = new Set(declared.value);
+  for (const manifest of above) {
+    const more = declaredPackagesOf(readPackageJson(manifest));
+    if (more.status === "resolved") for (const name of more.value) names.add(name);
+  }
+  return resolved(names);
+}
+
+/** The directory's own manifest path, then each one above it up to the workspace root. */
+function manifestChain(directory: string): readonly string[] {
+  let current = resolvePath(directory);
+  const chain = [join(current, "package.json")];
+  const workspace = resolveWorkspaceRoot(current);
+  if (workspace === undefined) return chain;
+  const top = resolvePath(workspace);
+  while (current !== top) {
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+    chain.push(join(current, "package.json"));
+  }
+  return chain;
+}
+
+/**
+ * The manifests that declare any of the names, nearest first, so a finding about a declaration
+ * cites the file that holds it rather than the project's own manifest, which may declare nothing.
+ */
+export function manifestsDeclaring(directory: string, names: readonly string[]): string[] {
+  const chain = manifestChain(directory);
+  const declaring = chain.filter((manifest) => {
+    const declared = declaredPackagesOf(readPackageJson(manifest));
+    return declared.status === "resolved" && names.some((name) => declared.value.has(name));
+  });
+  // None found on disk means the declarations came from somewhere this walk cannot read again; the
+  // project's own manifest is then the one place they can be attributed to.
+  return declaring.length > 0 ? declaring : chain.slice(0, 1);
 }
 
 export function readPackageJson(path: string): PackageJson | undefined {
@@ -284,6 +338,17 @@ function isDirectory(path: string): boolean {
 }
 
 /** Walks up from `startDir` to the nearest package.json that declares `next`. */
+/**
+ * Whether a directory is one `next build` treats as a project although its manifest does not
+ * declare the framework: it holds the config file and a router directory. A workspace member may
+ * leave every dependency to the root, as postiz's `apps/frontend` does, and the framework resolves
+ * from the root's `node_modules` all the same.
+ */
+function holdsAnUndeclaredApp(directory: string): boolean {
+  if (!NEXT_CONFIG_FILENAMES.some((name) => existsSync(join(directory, name)))) return false;
+  return resolveAppDirectory(directory) !== undefined || hasPagesRouter(directory);
+}
+
 export function resolveProjectRoot(startDir: string): string | undefined {
   // Resolved before the walk, because the walk climbs with `dirname` and a relative path has
   // nowhere to climb to: `dirname(".")` is `"."`, so the loop stopped on its first step and
@@ -295,6 +360,7 @@ export function resolveProjectRoot(startDir: string): string | undefined {
       const pkg = readPackageJson(manifest);
       if (pkg && declaredNextRange(pkg) !== undefined) return current;
     }
+    if (holdsAnUndeclaredApp(current)) return current;
     const parent = dirname(current);
     if (parent === current || parent === parsePath(current).root) return undefined;
     current = parent;
@@ -436,7 +502,11 @@ function appAt(directory: string, catalogRoot: string): FoundApp | undefined {
   const manifest = readPackageJson(join(directory, "package.json"));
   const range =
     manifest === undefined || manifest === null ? undefined : declaredNextRange(manifest);
-  if (range === undefined) return undefined;
+  if (range === undefined) {
+    return resolveAppDirectory(directory) !== undefined && holdsAnUndeclaredApp(directory)
+      ? { directory }
+      : undefined;
+  }
   if (resolveAppDirectory(directory) === undefined) return undefined;
   const declares = catalogVersion(catalogRoot, range, "next") ?? range;
   return { directory, ...(declares === "" ? {} : { declares }) };
@@ -631,7 +701,7 @@ export function discoverProject(startDir: string): Discovery {
       installedNext,
       version,
       config,
-      declaredPackages: declaredPackagesOf(declared),
+      declaredPackages: declaredPackagesFrom(root),
       bundlers: bundlersOf(declared, installedNext),
       typeScriptMajor: installedTypeScriptMajor(root),
       pageExtensions: readPageExtensions(config),

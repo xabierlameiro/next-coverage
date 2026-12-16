@@ -21,7 +21,7 @@ import type { SurfaceEntry } from "../collect/docs.js";
 import { reaching } from "../collect/graph.js";
 import { attributeLiteral, isInternalPath } from "../collect/jsx.js";
 import { isReexportOnly, readDependencyManifest, resolveDependency } from "../collect/packages.js";
-import type { Bundler } from "../collect/project.js";
+import { type Bundler, manifestsDeclaring } from "../collect/project.js";
 import {
   callsResolvedTo,
   filesImportingModule,
@@ -689,7 +689,7 @@ export const CONFIG_PREDICATES: readonly PredicateSet[] = [
       const declared = context.project.declaredPackages;
       if (declared.status !== "resolved") return NO_MATCH;
       const found = ESLINT_PACKAGES.filter((name) => declared.value.has(name));
-      return found.length === 0 ? NO_MATCH : match([join(context.project.root, "package.json")]);
+      return found.length === 0 ? NO_MATCH : match(manifestsDeclaring(context.project.root, found));
     },
     noSuggestion: {
       kind: "abstained",

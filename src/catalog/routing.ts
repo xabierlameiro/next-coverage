@@ -5,6 +5,7 @@ import { type EntryFileKind, entryFilesOf, placementOf } from "../collect/conven
 import type { SurfaceEntry } from "../collect/docs.js";
 import { reaching } from "../collect/graph.js";
 import { attributeLiteral, isInternalPath } from "../collect/jsx.js";
+import { manifestsDeclaring } from "../collect/project.js";
 import { interceptionSegment, type RouteNode, type RouteTree } from "../collect/routes.js";
 import { callsResolvedTo, productionFiles } from "../collect/sources.js";
 import { AUTH_INTERRUPTS, conventionFilePaths, GLOBAL_NOT_FOUND } from "./functions.js";
@@ -860,7 +861,11 @@ function declaredWithoutRootFile(
     const found = packages.filter((name) => declared.value.has(name));
     return found.length === 0
       ? NO_MATCH
-      : suggest([join(context.project.root, "package.json")], `${note}: ${found.join(", ")}`, gain);
+      : suggest(
+          manifestsDeclaring(context.project.root, found),
+          `${note}: ${found.join(", ")}`,
+          gain,
+        );
   };
 }
 

@@ -395,15 +395,47 @@ describe("a constant the file declares", () => {
     expect(tagIn("const T = 'x'\nexport const a = (T) => cacheTag(T)")).toBe("unresolved");
   });
 
-  it("should refuse a name the file imports", () => {
+  /** One file cannot settle an imported name: it is left to the module it names, for the ledger. */
+  it("should leave a name the file imports to the module it comes from", () => {
     expect(
       scanSources(
         syntheticProject({
           "a.ts":
-            "import { cacheTag } from 'next/cache'\nimport { T } from './t'\nexport const a = () => cacheTag(T)\n",
+            "import { cacheTag } from 'next/cache'\nimport { T as U } from './t'\nexport const a = () => cacheTag(U)\n",
+        }),
+      ).files[0]?.calls.find((call) => call.callee === "cacheTag")?.args[0],
+    ).toEqual({ from: "./t", imported: "T" });
+  });
+
+  it("should refuse an imported name a parameter shadows", () => {
+    expect(
+      scanSources(
+        syntheticProject({
+          "a.ts":
+            "import { cacheTag } from 'next/cache'\nimport { T } from './t'\nexport const a = (T) => cacheTag(T)\n",
         }),
       ).files[0]?.calls.find((call) => call.callee === "cacheTag")?.args[0],
     ).toBe("unresolved");
+  });
+
+  it("should refuse a name imported as a type", () => {
+    expect(
+      scanSources(
+        syntheticProject({
+          "a.ts":
+            "import { cacheTag } from 'next/cache'\nimport type { T } from './t'\nexport const a = () => cacheTag(T)\n",
+        }),
+      ).files[0]?.calls.find((call) => call.callee === "cacheTag")?.args[0],
+    ).toBe("unresolved");
+  });
+
+  it("should record the constants a file exports, and not one it reassigns or declares with let", () => {
+    const [file] = scanSources(
+      syntheticProject({
+        "t.ts": "export const T = 'x'\nexport let L = 'y'\nexport const R = 'z'\nR = 'w'\n",
+      }),
+    ).files;
+    expect([...(file?.exportedConstants ?? [])]).toEqual([["T", "x"]]);
   });
 
   it("should refuse a name assigned again after its declaration", () => {

@@ -3,7 +3,7 @@ import { readFlagList } from "./config.js";
 import type { ProjectContext } from "./project.js";
 import type { RouteTree } from "./routes.js";
 import { routableUrls } from "./routes.js";
-import type { SourceIndex } from "./sources.js";
+import type { SourceFileRecord, SourceIndex } from "./sources.js";
 import { callsResolvedTo } from "./sources.js";
 
 /**
@@ -127,22 +127,52 @@ function isServedByAnyRoute(path: string, routes: readonly string[]): boolean {
  * Every value in a list of tags, unlike `literalsOf`, which reads one argument position. A list is
  * read element by element so one computed tag does not lose the ones written beside it.
  */
-function tagsIn(values: readonly CallArgument[]): { literals: string[]; unresolved: number } {
+/**
+ * The literal an argument stands for. A name imported from another file is followed to the module
+ * it resolves to, and read where that module settles it as an exported constant: CaliCastle/cali.so
+ * invalidates through `revalidateTag(PUBLIC_PHOTO_SELECTION_CACHE_TAG)`, a constant another of its
+ * files exports. Anything else stays unread.
+ */
+type Settle = (file: SourceFileRecord, value: CallArgument) => string | undefined;
+
+function settlerFor(sources: SourceIndex): Settle {
+  return (file, value) => {
+    if (value === "unresolved") return undefined;
+    if ("literal" in value) return value.literal;
+    const reference = file.moduleReferences.find(
+      (candidate) => candidate.specifier === value.from && !candidate.typeOnly,
+    );
+    if (reference === undefined || reference.resolution.kind !== "internal") return undefined;
+    return sources.byPath.get(reference.resolution.path)?.exportedConstants.get(value.imported);
+  };
+}
+
+function tagsIn(
+  file: SourceFileRecord,
+  values: readonly CallArgument[],
+  settle: Settle,
+): { literals: string[]; unresolved: number } {
   const literals: string[] = [];
   let unresolved = 0;
   for (const value of values) {
-    if (value === "unresolved") unresolved += 1;
-    else literals.push(value.literal);
+    const literal = settle(file, value);
+    if (literal === undefined) unresolved += 1;
+    else literals.push(literal);
   }
   return { literals, unresolved };
 }
 
-function literalsOf(args: readonly CallArgument[]): { literals: string[]; unresolved: number } {
+function literalsOf(
+  file: SourceFileRecord,
+  args: readonly CallArgument[],
+  settle: Settle,
+): { literals: string[]; unresolved: number } {
   const first = args[0];
   if (first === undefined) return { literals: [], unresolved: 0 };
-  return first === "unresolved"
+  const literal = settle(file, first);
+  return literal === undefined
     ? { literals: [], unresolved: 1 }
-    : { literals: [first.literal], unresolved: 0 };
+    : { literals: [literal], unresolved: 0 };
 }
 
 /**
@@ -215,6 +245,7 @@ export function buildLedger(
   const produced = new Map<string, Set<string>>();
   const consumed = new Map<string, Set<string>>();
   const paths = new Map<string, Set<string>>();
+  const settle = settlerFor(sources);
   let unresolved = 0;
   let unreadProduced = 0;
   let unreadConsumed = 0;
@@ -222,7 +253,7 @@ export function buildLedger(
   // Every argument, not the first: `cacheTag('a', 'b')` produces both, and reading one reported
   // an invalidation of the other as naming a tag nobody produces.
   for (const { file, call } of callsResolvedTo(sources, CACHE_MODULE, TAG_PRODUCER)) {
-    const { literals, unresolved: skipped } = tagsIn(call.args);
+    const { literals, unresolved: skipped } = tagsIn(file, call.args, settle);
     unresolved += skipped;
     unreadProduced += skipped;
     for (const tag of literals) addTo(produced, tag, file.path);
@@ -231,7 +262,7 @@ export function buildLedger(
   // The deprecated helper tags through its options argument. A project still running it produces
   // those tags, so leaving them unread would report its invalidations as naming nothing.
   for (const { file, call } of callsResolvedTo(sources, CACHE_MODULE, OPTION_TAG_PRODUCER)) {
-    const { literals, unresolved: skipped } = tagsIn(call.optionTags);
+    const { literals, unresolved: skipped } = tagsIn(file, call.optionTags, settle);
     unresolved += skipped;
     unreadProduced += skipped;
     for (const tag of literals) addTo(produced, tag, file.path);
@@ -240,7 +271,7 @@ export function buildLedger(
   // Tagging a fetch is the other way to produce a tag, and a ledger that ignored it would
   // report every legacy-tagged project as invalidating tags that do not exist.
   for (const file of sources.files) {
-    const { literals, unresolved: skipped } = tagsIn(file.fetchTags);
+    const { literals, unresolved: skipped } = tagsIn(file, file.fetchTags, settle);
     unresolved += skipped;
     unreadProduced += skipped;
     for (const tag of literals) addTo(produced, tag, file.path);
@@ -248,7 +279,7 @@ export function buildLedger(
 
   for (const consumer of TAG_CONSUMERS) {
     for (const { file, call } of callsResolvedTo(sources, CACHE_MODULE, consumer)) {
-      const { literals, unresolved: skipped } = literalsOf(call.args);
+      const { literals, unresolved: skipped } = literalsOf(file, call.args, settle);
       unresolved += skipped;
       unreadConsumed += skipped;
       for (const tag of literals) addTo(consumed, tag, file.path);
@@ -256,7 +287,7 @@ export function buildLedger(
   }
 
   for (const { file, call } of callsResolvedTo(sources, CACHE_MODULE, PATH_REVALIDATOR)) {
-    const { literals, unresolved: skipped } = literalsOf(call.args);
+    const { literals, unresolved: skipped } = literalsOf(file, call.args, settle);
     unresolved += skipped;
     for (const path of literals) addTo(paths, path, file.path);
   }

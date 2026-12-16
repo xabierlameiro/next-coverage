@@ -1,7 +1,24 @@
 import ts from "typescript";
 
-/** A literal we could read, or a marker that the value is not knowable statically. */
-export type CallArgument = { readonly literal: string } | "unresolved";
+/**
+ * A name a file imports from another module, read where the call is made and settled against the
+ * module it resolves to once every file is scanned. Only a named import the file declares nothing
+ * else under: one file cannot say what a shadowed name holds.
+ */
+export type ImportedName = { readonly from: string; readonly imported: string };
+
+/**
+ * A literal we could read, a name imported from another module whose value that module may settle,
+ * or a marker that the value is not knowable statically.
+ */
+export type CallArgument = { readonly literal: string } | ImportedName | "unresolved";
+
+/** The literal an argument holds, where it holds one this file settles. */
+export function literalOf(argument: CallArgument | undefined): string | undefined {
+  return argument !== undefined && argument !== "unresolved" && "literal" in argument
+    ? argument.literal
+    : undefined;
+}
 
 export type CallRecord = {
   /**
@@ -31,10 +48,19 @@ export type CallRecord = {
  */
 export type FileConstants = ReadonlyMap<string, string>;
 
-export function fileConstants(source: ts.SourceFile): FileConstants {
+/** What a file settles about the names its calls pass: its own constants and its named imports. */
+export type FileNames = {
+  readonly constants: FileConstants;
+  readonly imports: ReadonlyMap<string, ImportedName>;
+};
+
+export function fileNames(source: ts.SourceFile): FileNames {
   const values = new Map<string, string>();
   const refused = new Set<string>();
+  const declarations = new Map<string, number>();
+  const imported = new Map<string, ImportedName>();
   const declare = (name: string, literal: string | undefined): void => {
+    declarations.set(name, (declarations.get(name) ?? 0) + 1);
     if (values.has(name) || refused.has(name) || literal === undefined) {
       values.delete(name);
       refused.add(name);
@@ -72,6 +98,24 @@ export function fileConstants(source: ts.SourceFile): FileConstants {
       ts.isIdentifier(node.left)
     ) {
       declare(node.left.text, undefined);
+    } else if (ts.isImportDeclaration(node)) {
+      // Read here rather than at each specifier, which has no parent pointer to its module.
+      const from = ts.isStringLiteral(node.moduleSpecifier) ? node.moduleSpecifier.text : undefined;
+      const bindings = node.importClause?.namedBindings;
+      if (
+        from !== undefined &&
+        !node.importClause?.isTypeOnly &&
+        bindings &&
+        ts.isNamedImports(bindings)
+      ) {
+        for (const element of bindings.elements) {
+          if (element.isTypeOnly) continue;
+          imported.set(element.name.text, {
+            from,
+            imported: (element.propertyName ?? element.name).text,
+          });
+        }
+      }
     } else if (ts.isImportSpecifier(node)) {
       declare(node.name.text, undefined);
     } else if (ts.isImportClause(node)) {
@@ -82,26 +126,33 @@ export function fileConstants(source: ts.SourceFile): FileConstants {
     ts.forEachChild(node, visit);
   };
   ts.forEachChild(source, visit);
-  return values;
+  const imports = new Map([...imported].filter(([name]) => (declarations.get(name) ?? 0) === 1));
+  return { constants: values, imports };
 }
 
-export function literalArgument(node: ts.Expression, constants?: FileConstants): CallArgument {
+export function fileConstants(source: ts.SourceFile): FileConstants {
+  return fileNames(source).constants;
+}
+
+export function literalArgument(node: ts.Expression, names?: FileNames): CallArgument {
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
     return { literal: node.text };
   }
-  if (constants && ts.isIdentifier(node)) {
-    const literal = constants.get(node.text);
+  if (names && ts.isIdentifier(node)) {
+    const literal = names.constants.get(node.text);
     if (literal !== undefined) return { literal };
+    const imported = names.imports.get(node.text);
+    if (imported !== undefined) return imported;
   }
   return "unresolved";
 }
 
 /** Array elements are read one by one, so one computed element does not lose the rest. */
-export function argumentsOf(call: ts.CallExpression, constants?: FileConstants): CallArgument[] {
+export function argumentsOf(call: ts.CallExpression, names?: FileNames): CallArgument[] {
   return call.arguments.flatMap((argument) =>
     ts.isArrayLiteralExpression(argument)
-      ? argument.elements.map((element) => literalArgument(element, constants))
-      : [literalArgument(argument, constants)],
+      ? argument.elements.map((element) => literalArgument(element, names))
+      : [literalArgument(argument, names)],
   );
 }
 
@@ -130,21 +181,21 @@ export function fetchCacheOf(call: ts.CallExpression): CallArgument | undefined 
  * A call with no options argument carries no tags to lose, so it contributes nothing rather than
  * an unresolved value.
  */
-export function optionTagsOf(call: ts.CallExpression, constants?: FileConstants): CallArgument[] {
+export function optionTagsOf(call: ts.CallExpression, names?: FileNames): CallArgument[] {
   const options = call.arguments[2];
   if (!options || !ts.isObjectLiteralExpression(options)) return [];
   for (const property of options.properties) {
     if (!ts.isPropertyAssignment(property)) continue;
     if (!ts.isIdentifier(property.name) || property.name.text !== "tags") continue;
     return ts.isArrayLiteralExpression(property.initializer)
-      ? property.initializer.elements.map((element) => literalArgument(element, constants))
+      ? property.initializer.elements.map((element) => literalArgument(element, names))
       : ["unresolved"];
   }
   return [];
 }
 
 /** The `tags` array inside `fetch(url, { next: { tags: [...] } })`. */
-export function fetchTagsOf(call: ts.CallExpression, constants?: FileConstants): CallArgument[] {
+export function fetchTagsOf(call: ts.CallExpression, names?: FileNames): CallArgument[] {
   const options = call.arguments[1];
   if (!options || !ts.isObjectLiteralExpression(options)) return [];
   for (const property of options.properties) {
@@ -155,7 +206,7 @@ export function fetchTagsOf(call: ts.CallExpression, constants?: FileConstants):
       if (!ts.isPropertyAssignment(nested)) continue;
       if (!ts.isIdentifier(nested.name) || nested.name.text !== "tags") continue;
       return ts.isArrayLiteralExpression(nested.initializer)
-        ? nested.initializer.elements.map((element) => literalArgument(element, constants))
+        ? nested.initializer.elements.map((element) => literalArgument(element, names))
         : ["unresolved"];
     }
   }

@@ -8,10 +8,11 @@ import {
   type CallRecord,
   fetchCacheOf,
   fetchTagsOf,
-  fileConstants,
+  fileNames,
   importedLocalNames,
   importedNamespaces,
   literalArgument,
+  literalOf,
   namesTakenBy,
   optionTagsOf,
   standsForAValue,
@@ -282,6 +283,11 @@ export type SourceFileRecord = {
    * reading when the value is written where the file can be seen.
    */
   readonly exportedLiterals: ReadonlyMap<string, string>;
+  /**
+   * The exported `const` names this file settles to a string literal, never declared twice or
+   * reassigned. What a call in another file passing one of them by name actually passes.
+   */
+  readonly exportedConstants: ReadonlyMap<string, string>;
   readonly hasDefaultExport: boolean;
   /**
    * Whether the default export is declared `async`, read from the declaration alone. An
@@ -1277,7 +1283,9 @@ function parseFile(path: string, resolve: Resolver, root: string): SourceFileRec
   /** The nodes a reading below accounted for, so meeting one again is not a use nobody read. */
   const accountedFor = new Set<ts.Node>();
   // Read before the walk, because a call can name a constant the file declares below it.
-  const constants = fileConstants(source);
+  const names = fileNames(source);
+  const constants = names.constants;
+  const exportedConstants = new Map<string, string>();
   const calls: CallRecord[] = [];
   const fetchTags: CallArgument[] = [];
   const fetchCaches: CallArgument[] = [];
@@ -1355,8 +1363,11 @@ function parseFile(path: string, resolve: Resolver, root: string): SourceFileRec
         if (!ts.isIdentifier(declaration.name)) continue;
         exportedNames.push(declaration.name.text);
         if (declaration.initializer === undefined) continue;
-        const value = literalArgument(declaration.initializer);
-        if (value !== "unresolved") exportedLiterals.set(declaration.name.text, value.literal);
+        const value = literalOf(literalArgument(declaration.initializer));
+        if (value !== undefined) exportedLiterals.set(declaration.name.text, value);
+        // A constant the file settles is one another file importing it can read as a literal.
+        const settled = constants.get(declaration.name.text);
+        if (settled !== undefined) exportedConstants.set(declaration.name.text, settled);
         const initializer = declaration.initializer;
         if (ts.isObjectLiteralExpression(initializer)) {
           exportedObjectKeys.set(declaration.name.text, objectKeysOf(initializer));
@@ -1461,22 +1472,22 @@ function parseFile(path: string, resolve: Resolver, root: string): SourceFileRec
           calls.push({
             callee: member,
             from: awaited.specifier,
-            args: argumentsOf(node, constants),
-            optionTags: optionTagsOf(node, constants),
+            args: argumentsOf(node, names),
+            optionTags: optionTagsOf(node, names),
           });
         } else if (ts.isIdentifier(receiver) && namespaces.has(receiver.text)) {
           accountedFor.add(receiver);
           calls.push({
             callee: receiver.text,
             member,
-            args: argumentsOf(node, constants),
-            optionTags: optionTagsOf(node, constants),
+            args: argumentsOf(node, names),
+            optionTags: optionTagsOf(node, names),
           });
         }
       }
       if (isExtendedFetch(node)) {
         extendedFetchCalls += 1;
-        fetchTags.push(...fetchTagsOf(node, constants));
+        fetchTags.push(...fetchTagsOf(node, names));
       }
       // Asked of every fetch, not only the extended ones: `cache` is the platform's own option.
       if (ts.isIdentifier(node.expression) && node.expression.text === "fetch") {
@@ -1507,8 +1518,8 @@ function parseFile(path: string, resolve: Resolver, root: string): SourceFileRec
         if (importedLocals.has(name)) {
           calls.push({
             callee: name,
-            args: argumentsOf(node, constants),
-            optionTags: optionTagsOf(node, constants),
+            args: argumentsOf(node, names),
+            optionTags: optionTagsOf(node, names),
           });
         }
       }
@@ -1559,6 +1570,7 @@ function parseFile(path: string, resolve: Resolver, root: string): SourceFileRec
     exportedTypeNames,
     calledUnderACatch: [...calledUnderACatch].sort(),
     exportedLiterals,
+    exportedConstants,
     exportedObjectKeys,
     hasDefaultExport,
     hasAsyncDefaultExport,

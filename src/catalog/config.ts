@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, sep } from "node:path";
+import { literalOf } from "../collect/calls.js";
 import {
   readFlag,
   readFlagKeys,
@@ -81,9 +82,7 @@ function filesFetchingUncached(context: PredicateContext): string[] {
   const onTheServer = runsOnTheServer(context);
   return productionFiles(context.sources)
     .filter(onTheServer)
-    .filter((file) =>
-      file.fetchCaches.some((value) => value !== "unresolved" && value.literal === "no-store"),
-    )
+    .filter((file) => file.fetchCaches.some((value) => literalOf(value) === "no-store"))
     .map((file) => file.path);
 }
 
@@ -384,8 +383,8 @@ function scopesNamingAnUndefinedProfile(context: PredicateContext): {
       const [first] = call.args;
       // An unread argument is not an undefined profile. A variable holding a profile name is
       // exactly the case where guessing would invent a finding.
-      if (first === undefined || first === "unresolved") continue;
-      const named = first.literal;
+      const named = literalOf(first);
+      if (named === undefined) continue;
       if (builtIn.value.has(named)) continue;
       const configured = readFlag(context.project.config, `cacheLife.${named}`);
       if (configured.status !== "resolved" || configured.value !== undefined) continue;

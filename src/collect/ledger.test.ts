@@ -116,6 +116,45 @@ describe("tag matching", () => {
     expect(ledger.withheldTags).toBe(0);
   });
 
+  /**
+   * CaliCastle/cali.so invalidates through `revalidateTag(PUBLIC_PHOTO_SELECTION_CACHE_TAG)`, a
+   * constant another of its files exports, and that one unread call withheld its real orphan.
+   */
+  it("should read an invalidation that passes a constant another file exports", () => {
+    const ledger = ledgerOf({
+      "app/a.ts":
+        "import { cacheTag } from 'next/cache'\nexport const a = () => { cacheTag('x'); cacheTag('y') }\n",
+      "app/tags.ts": "export const TAG = 'y'\n",
+      "app/b.ts":
+        "import { revalidateTag } from 'next/cache'\nimport { TAG } from './tags'\nexport const b = () => revalidateTag(TAG)\n",
+    });
+    expect(values(ledger.orphanTags)).toEqual(["x"]);
+    expect(ledger.withheldTags).toBe(0);
+    expect(ledger.unresolved).toBe(0);
+  });
+
+  it("should read a tag produced from a constant another file exports", () => {
+    const ledger = ledgerOf({
+      "app/tags.ts": "export const TAG = 'x'\n",
+      "app/a.ts":
+        "import { cacheTag } from 'next/cache'\nimport { TAG } from './tags'\nexport const a = () => cacheTag(TAG)\n",
+      "app/b.ts": CONSUME,
+    });
+    expect(ledger.orphanTags).toEqual([]);
+    expect(ledger.phantomTags).toEqual([]);
+  });
+
+  it("should keep an imported name unread where the module does not settle it", () => {
+    const ledger = ledgerOf({
+      "app/a.ts": PRODUCE,
+      "app/tags.ts": "export let TAG = 'x'\n",
+      "app/b.ts":
+        "import { revalidateTag } from 'next/cache'\nimport { TAG } from './tags'\nexport const b = () => revalidateTag(TAG)\n",
+    });
+    expect(ledger.orphanTags).toEqual([]);
+    expect(ledger.withheldTags).toBe(1);
+  });
+
   it("should accept updateTag as an invalidation", () => {
     const ledger = ledgerOf({
       "app/a.ts": PRODUCE,

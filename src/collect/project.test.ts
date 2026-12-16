@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   discoverProject,
+  manifestsDeclaring,
   packageNameAt,
   resolveProjectRoot,
   resolveWorkspaceRoot,
@@ -608,5 +609,80 @@ describe("a directory that declares nothing but holds apps below it", () => {
     mkdirSync(join(root, "app"), { recursive: true });
     writeFileSync(join(root, "app", "page.tsx"), "export default function P() {}\n");
     expect(discoverProject(root).kind).toBe("ok");
+  });
+});
+
+/**
+ * postiz's `apps/frontend` declares no dependency at all: the workspace root declares `next` and
+ * everything else, and `next build` runs in the member, where `next.config.js` and `src/app` sit.
+ */
+describe("a workspace member that leaves its dependencies to the root", () => {
+  function postizShape(options: { config: boolean }) {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "next-coverage-member-")));
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - 'apps/*'\n");
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({
+        name: "root",
+        private: true,
+        dependencies: { next: "16.4.6" },
+        devDependencies: { "eslint-config-next": "16.4.6" },
+      }),
+    );
+    const member = join(root, "apps", "frontend");
+    mkdirSync(join(member, "src", "app"), { recursive: true });
+    writeFileSync(join(member, "package.json"), JSON.stringify({ name: "frontend" }));
+    writeFileSync(join(member, "src", "app", "page.tsx"), "export default function P() {}\n");
+    if (options.config) writeFileSync(join(member, "next.config.js"), "module.exports = {}\n");
+    return { root, member };
+  }
+
+  it("should take the member as the project when it holds the config and an app", () => {
+    const { member } = postizShape({ config: true });
+    expect(resolveProjectRoot(join(member, "src", "app"))).toBe(member);
+  });
+
+  it("should climb past a member that holds no config, as before", () => {
+    const { root, member } = postizShape({ config: false });
+    expect(resolveProjectRoot(member)).toBe(root);
+  });
+
+  it("should offer the member from the workspace root", () => {
+    const { root, member } = postizShape({ config: true });
+    const discovery = discoverProject(root);
+    if (discovery.kind !== "stopped" || discovery.reason.kind !== "workspace-root") {
+      throw new Error("expected a workspace-root stop");
+    }
+    expect(discovery.reason.apps.map((app) => app.directory)).toEqual([member]);
+  });
+
+  it("should count what the workspace root declares as declared for the member", () => {
+    const { member } = postizShape({ config: true });
+    const discovery = discoverProject(member);
+    if (discovery.kind !== "ok") throw new Error("expected a project");
+    const declared = discovery.project.declaredPackages;
+    if (declared.status !== "resolved") throw new Error("expected resolved packages");
+    expect(declared.value.has("eslint-config-next")).toBe(true);
+  });
+
+  it("should cite the manifest that holds a declaration", () => {
+    const { root, member } = postizShape({ config: true });
+    expect(manifestsDeclaring(member, ["eslint-config-next"])).toEqual([
+      join(root, "package.json"),
+    ]);
+  });
+
+  it("should not count an ancestor's manifest outside a workspace", () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "next-coverage-stray-")));
+    writeFileSync(join(root, "package.json"), JSON.stringify({ dependencies: { stray: "1.0.0" } }));
+    const app = join(root, "web");
+    mkdirSync(join(app, "app"), { recursive: true });
+    writeFileSync(join(app, "package.json"), JSON.stringify({ dependencies: { next: "16.4.6" } }));
+    writeFileSync(join(app, "app", "page.tsx"), "export default function P() {}\n");
+    const discovery = discoverProject(app);
+    if (discovery.kind !== "ok") throw new Error("expected a project");
+    const declared = discovery.project.declaredPackages;
+    if (declared.status !== "resolved") throw new Error("expected resolved packages");
+    expect(declared.value.has("stray")).toBe(false);
   });
 });

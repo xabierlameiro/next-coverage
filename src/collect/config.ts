@@ -3,7 +3,7 @@ import { dirname, isAbsolute, join, relative } from "node:path";
 import ts from "typescript";
 import { DEFAULT_PAGE_EXTENSIONS, type Resolved, resolved, unresolved } from "../types.js";
 
-const CONFIG_FILENAMES = [
+export const NEXT_CONFIG_FILENAMES = [
   "next.config.ts",
   "next.config.mts",
   "next.config.js",
@@ -543,7 +543,7 @@ function syntaxErrorIn(source: ts.SourceFile): string | undefined {
 
 function readConfigObject(
   projectRoot: string,
-  filenames: readonly string[] = CONFIG_FILENAMES,
+  filenames: readonly string[] = NEXT_CONFIG_FILENAMES,
   label = "next.config",
 ):
   | { path: string; object: Resolved<ts.ObjectLiteralExpression>; source: ts.SourceFile }

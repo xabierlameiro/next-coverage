@@ -236,13 +236,7 @@ would-apply functions/use-link-status
   app/layout.tsx
 would-apply functions/use-offline
   app/layout.tsx
-would-apply functions/use-params
-  app/(dashboard)/buckets/page.tsx → components/buckets/info.tsx → hooks/use-bucket.ts
-  app/(dashboard)/buckets/page.tsx → components/buckets/info.tsx → hooks/use-sse.ts
-  app/(dashboard)/events/page.tsx → components/buckets/events-tab.tsx → hooks/use-bucket.ts
-  app/(dashboard)/lifecycle/page.tsx → components/buckets/lifecycle-tab.tsx → hooks/use-bucket.ts
-  app/(dashboard)/on-demand-migration/page.tsx → components/buckets/list.tsx → hooks/use-bucket.ts
-  app/(dashboard)/replication/page.tsx → components/buckets/list.tsx → hooks/use-bucket.ts
+not-evaluated functions/use-params
 used functions/use-pathname (4)
   also would apply
     app/(dashboard)/sse/page.tsx

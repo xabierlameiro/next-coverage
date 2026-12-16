@@ -362,6 +362,12 @@ function catchesReachingASignalThrower(context: PredicateContext): Suggestion {
  * document it, so nothing here declares a flag for it.
  */
 function rootParamsThreadedDown(context: PredicateContext): Suggestion {
+  // A root parameter is a segment above the root layout, so a layout at the app root leaves none.
+  // Measured: `app/[locale]` under `app/layout.tsx` was read as one.
+  const rootLayout = context.tree.root.conventions.some(
+    (convention) => convention.name === "layout" && convention.skippedForFlag === undefined,
+  );
+  if (rootLayout) return NO_MATCH;
   const roots = context.tree.root.children
     .filter((node) => DYNAMIC_KINDS.has(node.kind))
     .flatMap((node) =>
@@ -371,9 +377,10 @@ function rootParamsThreadedDown(context: PredicateContext): Suggestion {
     );
   if (roots.length === 0) return NO_MATCH;
 
+  // The module serves Server Components only; its page says it cannot be used in a client one.
   const readers = new Set(
     productionFiles(context.sources)
-      .filter((file) => file.readsRouteParams)
+      .filter((file) => file.readsRouteParams && !context.graph.clientClosure.has(file.path))
       .map((file) => file.path),
   );
   if (readers.size === 0) return NO_MATCH;
@@ -1262,6 +1269,28 @@ const WOULD_APPLY_STRICT: Readonly<Record<string, SuggestionPredicate>> = {
 };
 
 /**
+ * Convention files that render under a dynamic segment: one at or above their directory, and not a
+ * route handler, which renders no component to pass a parameter to. Measured: a handler under
+ * `[providerId]` was read as the start of a chain into the client graph through shared modules.
+ */
+function conventionFilesUnderADynamicSegment(context: PredicateContext): Set<string> {
+  const paths = new Set<string>();
+  const visit = (node: RouteNode, dynamic: boolean): void => {
+    const here = dynamic || DYNAMIC_KINDS.has(node.kind);
+    if (here) {
+      for (const convention of node.conventions) {
+        if (convention.skippedForFlag === undefined && convention.name !== "route") {
+          paths.add(convention.file);
+        }
+      }
+    }
+    for (const child of node.children) visit(child, here);
+  };
+  visit(context.tree.root, false);
+  return paths;
+}
+
+/**
  * A client component reading a route parameter, reached from a convention file through a module
  * that passes it on.
  *
@@ -1270,7 +1299,9 @@ const WOULD_APPLY_STRICT: Readonly<Record<string, SuggestionPredicate>> = {
  * does not* — is about the read, and this reports the threading instead.
  */
 function paramsThreadedToTheClient(context: PredicateContext): Suggestion {
-  const conventions = conventionFilePaths(context);
+  // Only a convention under a dynamic segment has a parameter to pass on. Measured: two static
+  // routes were cited because a helper below them reads a local that is also called `params`.
+  const conventions = conventionFilesUnderADynamicSegment(context);
   if (conventions.size === 0) return NO_MATCH;
   const root = context.project.root;
   const found = new Set<string>();

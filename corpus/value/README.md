@@ -73,6 +73,30 @@ The one `adopt` is a missing `not-found` file in a localized app whose pages cal
 | hackerai `serverComponentsHmrCache` | the cited `fetch` is reached only from a route handler |
 | cali.so `loading` | the page only redirects |
 
+## typedRoutes, checked by the compiler
+
+`typedRoutes` is the suggestion made on the most projects (11 of 12), and no reader judged it
+`adopt`. To test that against something other than a reading, it was set on four of them and the
+project type-checked before and after: `next typegen`, then `tsc --noEmit`. `typed-routes.json`
+holds every new error.
+
+| project | new errors | files | broken links |
+| --- | ---: | ---: | ---: |
+| AienTech/dossier | 58 | 33 | 0 |
+| brianlovin/briOS | 12 | 9 | 0 |
+| hackerai-tech/hackerai | 21 | 15 | 0 |
+| spliit-app/spliit | 1 | 1 | 0 |
+
+None of the 92 errors names a route that does not exist. Every one is an `href` typed `string`, a
+template the route types cannot narrow or a `router.push` of a computed path: a cast or a prop type
+to change, with nothing found. The literal links these projects write already point at real routes,
+and the ones that could break are the ones typed `string`, which the option does not check until
+they are cast. The readers' verdict holds.
+
+dossier and spliit already fail `tsc` without the option (683 and 116 errors: generated clients a
+clone does not carry), so a link in a file that fails earlier may go unchecked there. briOS and
+hackerai type-check clean before.
+
 ## Limits
 
 - The projects are mature and well maintained; several already use advanced APIs. A younger

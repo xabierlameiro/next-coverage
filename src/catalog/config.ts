@@ -90,11 +90,61 @@ function filesFetchingUncached(context: PredicateContext): string[] {
       .map((convention) => convention.file),
   );
   const rendered = reachedFromAny(context.graph, rendering);
+  const conventions = new Set(rendering);
   return productionFiles(context.sources)
     .filter(onTheServer)
     .filter((file) => rendered.has(file.path))
     .filter((file) => file.fetchCaches.some((value) => literalOf(value) === "no-store"))
+    .filter(
+      (file) => conventions.has(file.path) || renderedCodeTakesTheFetch(context, file, rendered),
+    )
     .map((file) => file.path);
+}
+
+/**
+ * Whether a file rendering code reaches imports, from this module, an export whose declarations
+ * hold its no-store fetch. The graph links files, so a page importing a constant from a module
+ * whose other function fetches reaches the module and not the fetch; the module's own record of
+ * which declaration uses which answers for the export. Anything the record cannot follow — a fetch
+ * outside a named declaration, a default or namespace import, a re-export, a dynamic import — is
+ * taken to reach it, so this only ever narrows the file-level reading.
+ */
+function renderedCodeTakesTheFetch(
+  context: PredicateContext,
+  file: SourceFileRecord,
+  rendered: ReadonlySet<string>,
+): boolean {
+  const owners = new Set(file.noStoreFetchOwners);
+  if (owners.size === 0 || owners.has("*")) return true;
+  const reaches = (exported: string): boolean => {
+    if (!file.topLevelUses.has(exported)) return true;
+    const seen = new Set<string>();
+    const pending = [exported];
+    while (pending.length > 0) {
+      const name = pending.pop() as string;
+      if (seen.has(name)) continue;
+      seen.add(name);
+      if (owners.has(name)) return true;
+      pending.push(...(file.topLevelUses.get(name) ?? []));
+    }
+    return false;
+  };
+  for (const importer of context.sources.files) {
+    if (!rendered.has(importer.path) || importer.path === file.path) continue;
+    for (const reference of importer.moduleReferences) {
+      if (reference.resolution.kind !== "internal" || reference.resolution.path !== file.path) {
+        continue;
+      }
+      if (reference.typeOnly || reference.erased) continue;
+      if (reference.kind !== "import") return true;
+      const bindings = (importer.imports.get(reference.specifier) ?? []).filter(
+        (binding) => !binding.typeOnly,
+      );
+      if (bindings.length === 0) return true;
+      if (bindings.some((binding) => reaches(binding.imported))) return true;
+    }
+  }
+  return false;
 }
 
 /** The option deciding whether a URL keeps its trailing slash, in both spellings. */

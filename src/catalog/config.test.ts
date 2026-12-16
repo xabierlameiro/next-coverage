@@ -1648,6 +1648,45 @@ describe("serverComponentsHmrCache", () => {
     expect(hmrVerdict(context).wouldApply?.matched).toBe(false);
   });
 
+  /**
+   * Measured on hackerai: the abuse page imports `abuseTurnstileConfig` from the module whose
+   * `verifyAbuseTurnstile` holds the fetch, and only the route handler calls that one.
+   */
+  it("should say nothing where rendered code imports another export of the fetching module", () => {
+    const context = project({
+      "next.config.ts": "export default {};",
+      "app/api/hook/route.ts":
+        "import { verify } from '../../data';\nexport async function POST() { await verify(); return new Response(); }",
+      "app/data.ts":
+        "export function config() { return { key: 'x' }; }\nexport async function verify() { return fetch('/api', { cache: 'no-store' }); }",
+      "app/page.tsx":
+        "import { config } from './data';\nexport default function Page() { config(); return null; }",
+    });
+    expect(hmrVerdict(context).wouldApply?.matched).toBe(false);
+  });
+
+  it("should still suggest it where the imported export reaches the fetch", () => {
+    const context = project({
+      "next.config.ts": "export default {};",
+      "app/data.ts":
+        "async function raw() { return fetch('/api', { cache: 'no-store' }); }\nexport const load = () => raw();\nexport const label = 'x';",
+      "app/page.tsx":
+        "import { load } from './data';\nexport default async function Page() { await load(); return null; }",
+    });
+    expect(hmrVerdict(context).wouldApply?.matched).toBe(true);
+  });
+
+  it("should still suggest it where the module is imported whole", () => {
+    const context = project({
+      "next.config.ts": "export default {};",
+      "app/data.ts":
+        "export const label = 'x';\nexport async function verify() { return fetch('/api', { cache: 'no-store' }); }",
+      "app/page.tsx":
+        "import * as data from './data';\nexport default function Page() { data.label; return null; }",
+    });
+    expect(hmrVerdict(context).wouldApply?.matched).toBe(true);
+  });
+
   it("should say nothing about a fetch in the client closure", () => {
     // It runs in the browser, where no cache of the framework's stands between it and the network.
     const context = project({

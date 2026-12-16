@@ -1167,6 +1167,55 @@ describe("the product abstentions, reopened", () => {
       expect(strictVerdict("functions/unstable_rethrow", context)?.matched).toBe(false);
     });
 
+    it("should say nothing where the export called is not the one that throws", () => {
+      // cali.so's shape: the catch wraps `getOwnerAccess`, and only `requireOwnerPage` beside it
+      // calls `forbidden()`.
+      const context = project({
+        "app/page.tsx": [
+          "import { access } from '../lib/auth.js';",
+          "export default function P() { try { access(); } catch (e) { return null; } }",
+        ].join("\n"),
+        "lib/auth.ts": [
+          "import { forbidden } from 'next/navigation';",
+          "import { cache } from 'react';",
+          "function authorize() { return 'ok'; }",
+          "export const access = cache(authorize);",
+          "export function requirePage() { if (access() !== 'ok') forbidden(); }",
+        ].join("\n"),
+      });
+      expect(strictVerdict("functions/unstable_rethrow", context)?.matched).toBe(false);
+    });
+
+    it("should still report an export that throws through a local helper", () => {
+      const context = project({
+        "app/page.tsx": [
+          "import { access } from '../lib/auth.js';",
+          "export default function P() { try { access(); } catch (e) { return null; } }",
+        ].join("\n"),
+        "lib/auth.ts": [
+          "import { forbidden } from 'next/navigation';",
+          "function deny() { forbidden(); }",
+          "export const access = () => deny();",
+        ].join("\n"),
+      });
+      expect(strictVerdict("functions/unstable_rethrow", context)?.matched).toBe(true);
+    });
+
+    it("should never cite a suite named outside the test suffixes", () => {
+      // sim's `*.integration.ts` suites: the name says nothing, the `describe` does.
+      const context = project({
+        "lib/backfill.integration.ts": [
+          "import { load } from './load.js';",
+          "describe('backfill', () => { it('claims', () => { try { load(); } catch (e) {} }); });",
+          "export function run() { try { load(); } catch (e) {} }",
+        ].join("\n"),
+        "lib/load.ts": THROWER,
+        "app/page.tsx":
+          "import { run } from '../lib/backfill.integration.js';\nexport default function P() { run(); return null; }",
+      });
+      expect(strictVerdict("functions/unstable_rethrow", context)?.matched).toBe(false);
+    });
+
     it("should never cite a test file", () => {
       const context = project({
         "app/page.tsx": "export default function P() { return null; }",

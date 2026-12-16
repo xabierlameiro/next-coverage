@@ -1462,3 +1462,28 @@ describe("the links a project holds", () => {
     expect(index.unread.links).toEqual([]);
   });
 });
+
+describe("which export of a module reaches what, and whether it declares tests", () => {
+  const recordOf = (text: string, name = "lib/a.ts") =>
+    scanSources(syntheticProject({ [name]: text })).files[0];
+
+  it("should list the top-level names each declaration uses", () => {
+    const record = recordOf(
+      [
+        "import { forbidden } from 'next/navigation';",
+        "function deny() { forbidden(); }",
+        "export const access = () => deny();",
+        "export { access as gate };",
+      ].join("\n"),
+    );
+    expect(record?.topLevelUses.get("deny")).toEqual(["forbidden"]);
+    expect(record?.topLevelUses.get("access")).toEqual(["deny"]);
+    expect(record?.topLevelUses.get("gate")).toEqual(["access"]);
+  });
+
+  it("should read a top-level describe as a test file whatever its name", () => {
+    expect(recordOf("describe('x', () => {});", "lib/a.integration.ts")?.isTest).toBe(true);
+    expect(recordOf("test.each([1])('x', () => {});")?.declaresTests).toBe(true);
+    expect(recordOf("export function it() { return 1; }")?.declaresTests).toBe(false);
+  });
+});

@@ -246,7 +246,6 @@ would-apply functions/use-params
 used functions/use-pathname (4)
   also would apply
     app/(dashboard)/sse/page.tsx
-    lib/routes.ts
 would-apply functions/use-report-web-vitals
   app/layout.tsx
 used functions/use-router (11)
@@ -255,11 +254,9 @@ used functions/use-router (11)
     app/(dashboard)/sse/page.tsx
     components/object/list.tsx
     contexts/auth-context.tsx
-    lib/oidc.ts
 used functions/use-search-params (9)
   also would apply
     app/(dashboard)/sse/page.tsx
-    lib/i18n.ts
 would-apply functions/use-selected-layout-segment
   app/(dashboard)/layout.tsx → components/app-sidebar.tsx
   app/(dashboard)/layout.tsx → components/app-top-nav.tsx → components/top-nav-breadcrumb.tsx

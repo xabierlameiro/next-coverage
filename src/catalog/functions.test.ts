@@ -1353,6 +1353,39 @@ describe("the product abstentions, reopened", () => {
     });
   });
 
+  /**
+   * In a route handler `notFound()` "serves a `404` to the caller", which a handler writing the
+   * status already does, and no not-found UI mounts. postiz's and hackerai's handlers were cited.
+   */
+  it("should not suggest notFound for a route handler answering 404 by hand", () => {
+    const context = project({
+      "app/r/[code]/route.ts":
+        "export function GET() { return new Response('gone', { status: 404 }); }",
+    });
+    expect(strictVerdict("functions/not-found", context)?.matched).toBe(false);
+  });
+
+  it("should still suggest notFound for a page answering 404 by hand", () => {
+    const context = project({
+      "app/[id]/page.tsx":
+        "export default function P() { return new Response('gone', { status: 404 }); }",
+    });
+    expect(strictVerdict("functions/not-found", context)?.matched).toBe(true);
+  });
+
+  // tablecn's DOM helper reads the path to write the URL back; no hook can be called there.
+  it("should suggest usePathname only where the read sits in a component or a hook", () => {
+    const helper = project({
+      "app/page.tsx": `${CLIENT}import { sync } from './dom';\nexport default function P() { sync(); return null; }`,
+      "app/dom.ts": "export function sync() { history.replaceState(null, '', location.pathname); }",
+    });
+    const component = project({
+      "app/page.tsx": `${CLIENT}export default function P() { return location.pathname; }`,
+    });
+    expect(strictVerdict("functions/use-pathname", helper)?.matched).toBe(false);
+    expect(strictVerdict("functions/use-pathname", component)?.matched).toBe(true);
+  });
+
   describe("the restatements", () => {
     const WITH_ROOT = {
       "app/layout.tsx": "export default function L({ children }) { return children; }",

@@ -445,11 +445,17 @@ function clientFilesWriting(
   context: PredicateContext,
   holds: (access: GlobalAccess) => boolean,
 ): string[] {
-  return productionFiles(context.sources)
-    .filter((file) => context.graph.clientClosure.has(file.path))
-    .filter((file) => file.globalAccess.some(holds))
-    .map((file) => file.path)
-    .sort();
+  return (
+    productionFiles(context.sources)
+      .filter((file) => context.graph.clientClosure.has(file.path))
+      // A hook is only the alternative where one can be called: inside a component or a hook.
+      // tablecn reads the path in a DOM helper of a scripted demo, which no hook could replace.
+      .filter((file) =>
+        file.globalAccess.some((access) => access.inComponentOrHook && holds(access)),
+      )
+      .map((file) => file.path)
+      .sort()
+  );
 }
 
 /** The chains that navigate: assigning the URL, or pushing onto the history stack. */
@@ -1175,14 +1181,12 @@ const WOULD_APPLY_STRICT: Readonly<Record<string, SuggestionPredicate>> = {
    * catches it, and this reports files that do not call it at all. The two file sets cannot
    * intersect, so the entry carries a condition rather than a delegation.
    */
+  // Pages only. In a route handler the function "serves a `404` to the caller", so a handler
+  // writing the status itself already does what the function would, and no UI mounts either way.
   "functions/not-found": (context) =>
     evidenceOfPaths(
-      routeHandlerFiles(context)
-        .concat(
-          productionFiles(context.sources).filter((file) =>
-            conventionFiles(context, "page").has(file.path),
-          ),
-        )
+      productionFiles(context.sources)
+        .filter((file) => conventionFiles(context, "page").has(file.path))
         .filter(
           (file) =>
             file.statusValues.includes(404) && !mayTake(file, "next/navigation", "notFound"),

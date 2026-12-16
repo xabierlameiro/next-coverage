@@ -184,8 +184,6 @@ not-evaluated functions/next-request
 not-evaluated functions/next-response
 not-evaluated functions/next-root-params
 used functions/not-found (6)
-  also would apply
-    app/(site)/resume/route.ts
 used functions/permanentRedirect (1)
 not-evaluated functions/prefetch
 not-evaluated functions/redirect

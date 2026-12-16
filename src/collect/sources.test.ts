@@ -934,17 +934,48 @@ describe("the calls that consume a request body", () => {
 describe("the readings the product abstentions argue from", () => {
   it("should record a chain written on a browser global, and drop the window prefix", () => {
     const record = scannedRecord("export const go = () => { window.location.href = '/a'; };");
-    expect(record.globalAccess).toContainEqual({ path: "location.href", assigned: true });
+    expect(record.globalAccess).toContainEqual({
+      path: "location.href",
+      assigned: true,
+      inComponentOrHook: false,
+    });
   });
 
   it("should record the same chain written without the prefix as one fact", () => {
     const record = scannedRecord("export const p = () => location.pathname;");
-    expect(record.globalAccess).toContainEqual({ path: "location.pathname", assigned: false });
+    expect(record.globalAccess).toContainEqual({
+      path: "location.pathname",
+      assigned: false,
+      inComponentOrHook: false,
+    });
   });
 
   it("should tell a read from a write", () => {
     const record = scannedRecord("export const p = () => history.pushState({}, '', '/a');");
-    expect(record.globalAccess).toContainEqual({ path: "history.pushState", assigned: false });
+    expect(record.globalAccess).toContainEqual({
+      path: "history.pushState",
+      assigned: false,
+      inComponentOrHook: false,
+    });
+  });
+
+  it("should tell an access inside a component or a hook from one in a plain helper", () => {
+    const record = scannedRecord(
+      [
+        "export function Nav() { return location.pathname; }",
+        "export const useHere = () => location.search;",
+        "export default function () { return location.hash; }",
+        "export function rewrite() { history.replaceState(null, '', location.pathname); }",
+        "export function Menu() { const onClick = () => location.assign('/a'); return onClick; }",
+      ].join("\n"),
+    );
+    const inside = (path: string) =>
+      record.globalAccess.filter((access) => access.path === path).map((a) => a.inComponentOrHook);
+    expect(inside("location.search")).toEqual([true]);
+    expect(inside("location.hash")).toEqual([true]);
+    expect(inside("history.replaceState")).toEqual([false]);
+    expect(inside("location.assign")).toEqual([true]);
+    expect(inside("location.pathname").sort()).toEqual([false, true]);
   });
 
   it("should record nothing for a chain rooted in the project's own object", () => {

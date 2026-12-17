@@ -2,7 +2,7 @@ import type { CallArgument } from "./calls.js";
 import { readFlagList } from "./config.js";
 import type { ProjectContext } from "./project.js";
 import type { RouteTree } from "./routes.js";
-import { routableUrls } from "./routes.js";
+import { routableUrls, routeMatcher } from "./routes.js";
 import type { SourceFileRecord, SourceIndex } from "./sources.js";
 import { callsResolvedTo } from "./sources.js";
 
@@ -96,25 +96,6 @@ function declarationsOf(index: ReadonlyMap<string, Set<string>>, absent: Readonl
     .filter(([value]) => !absent.has(value))
     .map(([value, files]) => ({ value, files: [...files].sort() }))
     .sort((a, b) => (a.value === b.value ? 0 : a.value < b.value ? -1 : 1));
-}
-
-/**
- * Turns a route path into a matcher. A concrete path counts as served when some route
- * could produce it, so matching is deliberately generous: a path is only ever reported
- * when no route serves it under any interpretation.
- */
-function routeMatcher(route: string): RegExp {
-  const body = route
-    .split("/")
-    .filter((segment) => segment.length > 0)
-    .map((segment) => {
-      if (segment.startsWith("[[...")) return "(?:/[^/]+)*";
-      if (segment.startsWith("[...")) return "(?:/[^/]+)+";
-      if (segment.startsWith("[")) return "/[^/]+";
-      return `/${segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`;
-    })
-    .join("");
-  return new RegExp(`^${body === "" ? "/" : body}/?$`);
 }
 
 function isServedByAnyRoute(path: string, routes: readonly string[]): boolean {

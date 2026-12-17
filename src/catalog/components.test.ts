@@ -156,6 +156,32 @@ describe("raw element heuristics", () => {
     expect(applies("components/link", context)?.matched).toBe(false);
   });
 
+  it("should stay silent for an anchor to a route handler", () => {
+    const context = project({
+      "app/vcard/route.ts": "export function GET() { return new Response('') }\n",
+      "app/page.tsx": "export default () => <a href='/vcard'>x</a>\n",
+    });
+    expect(applies("components/link", context)?.matched).toBe(false);
+  });
+
+  it("should stay silent for a static route handler beside a dynamic page", () => {
+    const context = project({
+      "app/vcard/route.ts": "export function GET() { return new Response('') }\n",
+      "app/[slug]/page.tsx": "export default () => null\n",
+      "app/page.tsx": "export default () => <a href='/vcard?x=1'>x</a>\n",
+    });
+    expect(applies("components/link", context)?.matched).toBe(false);
+  });
+
+  it("should still suggest the link component for an anchor to a page", () => {
+    const context = project({
+      "app/api/[id]/route.ts": "export function GET() { return new Response('') }\n",
+      "app/about/page.tsx": "export default () => null\n",
+      "app/page.tsx": "export default () => <a href='/about'>x</a>\n",
+    });
+    expect(applies("components/link", context)?.matched).toBe(true);
+  });
+
   it("should stay silent for a computed anchor target", () => {
     const context = project({ "app/a.tsx": "export const A = ({u}) => <a href={u}>x</a>\n" });
     expect(applies("components/link", context)?.matched).toBe(false);

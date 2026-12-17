@@ -5,8 +5,6 @@ used components/font (1)
 not-evaluated components/form
 used components/image (4)
 used components/link (7)
-  also would apply
-    app/(site)/(home)/page.tsx
 not-evaluated components/script
 used config/eslint (1)
 not-evaluated config/next-config-js/adapterPath

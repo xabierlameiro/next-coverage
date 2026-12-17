@@ -454,6 +454,58 @@ export function pageUrls(tree: RouteTree): readonly string[] {
 }
 
 /**
+ * Turns a route path into a matcher. A concrete path counts as served when some route
+ * could produce it, so matching is deliberately generous: a path is only ever reported
+ * when no route serves it under any interpretation.
+ */
+export function routeMatcher(route: string): RegExp {
+  const body = route
+    .split("/")
+    .filter((segment) => segment.length > 0)
+    .map((segment) => {
+      if (segment.startsWith("[[...")) return "(?:/[^/]+)*";
+      if (segment.startsWith("[...")) return "(?:/[^/]+)+";
+      if (segment.startsWith("[")) return "/[^/]+";
+      return `/${segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`;
+    })
+    .join("");
+  return new RegExp(`^${body === "" ? "/" : body}/?$`);
+}
+
+function staticSegments(route: string): number {
+  return route.split("/").filter((segment) => segment.length > 0 && !segment.startsWith("["))
+    .length;
+}
+
+function mostSpecific(path: string, routes: readonly string[]): number {
+  let best = -1;
+  for (const route of routes) {
+    if (routeMatcher(route).test(path)) best = Math.max(best, staticSegments(route));
+  }
+  return best;
+}
+
+/**
+ * Whether a concrete path lands on a route handler rather than a page.
+ *
+ * Static segments win over dynamic ones when Next.js resolves a URL, so `app/vcard/route.ts`
+ * answers `/vcard` even beside `app/[slug]/page.tsx`. Counting static segments is that rule for the
+ * shapes that can both match one path. A tie goes to the page: the answer is used to withdraw a
+ * citation, and withdrawing on a guess would hide a real one.
+ */
+export function servedByRouteHandler(tree: RouteTree, path: string): boolean {
+  const handlers: string[] = [];
+  for (const node of tree.nodes) {
+    if (node.conventions.some((c) => c.skippedForFlag === undefined && c.name === "route")) {
+      handlers.push(node.urlPath);
+    }
+  }
+  const handler = mostSpecific(path, handlers);
+  if (handler < 0) return false;
+  return handler > mostSpecific(path, pageUrls(tree));
+}
+
+/**
  * Dynamic pages that do not generate their params, split by whether a measurement has answered
  * for them.
  *

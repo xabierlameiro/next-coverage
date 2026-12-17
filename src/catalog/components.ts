@@ -1,6 +1,7 @@
 import { readFlag } from "../collect/config.js";
 import type { JsxElementRecord } from "../collect/jsx.js";
 import { attributeLiteral, hasAttribute, isInternalPath, suppressesAt } from "../collect/jsx.js";
+import { servedByRouteHandler } from "../collect/routes.js";
 import type { SourceFileRecord } from "../collect/sources.js";
 import { filesImporting, filesImportingModule, productionFiles } from "../collect/sources.js";
 import type { PredicateContext, PredicateSet, Suggestion, Verdict } from "./types.js";
@@ -98,7 +99,10 @@ function linkWouldApply(context: PredicateContext): Suggestion {
   const internal = productionElements(context, "a").filter(({ element }) => {
     const href = attributeLiteral(element, "href");
     // A computed href is unknown, and guessing here is what produces noise.
-    return href !== undefined && isInternalPath(href);
+    if (href === undefined || !isInternalPath(href)) return false;
+    // YashM20/devfolio links `/vcard`, a route handler serving a download, and AienTech/dossier
+    // links `/api/google/connect`, one redirecting to OAuth. Link is for pages; neither is one.
+    return !servedByRouteHandler(context.tree, href.replace(/[?#].*$/, ""));
   });
   return suggestion(
     filesOf(internal),

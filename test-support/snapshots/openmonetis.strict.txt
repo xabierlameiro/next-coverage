@@ -199,8 +199,6 @@ not-evaluated config/next-config-js/webVitalsAttribution
 not-evaluated config/next-config-js/webpack
 used config/typescript (1)
 used directives/use-cache (8)
-  also would apply
-    src/features/landing/queries.ts
 not-evaluated directives/use-cache-private
 not-evaluated directives/use-cache-remote
 used directives/use-client (227)

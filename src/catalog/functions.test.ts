@@ -377,6 +377,55 @@ describe("a plain fetch read against the method it names", () => {
   });
 });
 
+describe("a plain fetch behind a cache scope", () => {
+  const cited = (files: Record<string, string>) =>
+    plainServerFetches(project(files)).map((file) => file.path.split("/").slice(-2).join("/"));
+  const page = (body: string) =>
+    `import { load, raw } from '../lib/gh'\nexport default async function Page() {\n${body}\n}\n`;
+
+  it("should not cite a fetch inside a cached function", () => {
+    expect(
+      cited({
+        "lib/gh.ts":
+          "export async function load(u) {\n  'use cache'\n  return fetch(u)\n}\nexport const raw = 1\n",
+        "app/page.tsx": page("return load('x')"),
+      }),
+    ).toEqual([]);
+  });
+
+  it("should not cite a fetch in a helper only a cached function calls", () => {
+    expect(
+      cited({
+        "lib/gh.ts":
+          "async function get(u) { return fetch(u) }\nexport async function load(u) {\n  'use cache'\n  return get(u)\n}\nexport const raw = 1\n",
+        "app/page.tsx": page("return load('x')"),
+      }),
+    ).toEqual([]);
+  });
+
+  it("should cite an exported helper called outside a cache scope", () => {
+    expect(
+      cited({
+        "lib/gh.ts":
+          "export async function raw(u) { return fetch(u) }\nexport async function load(u) {\n  'use cache'\n  return raw(u)\n}\n",
+        "app/page.tsx": page("return raw('x')"),
+      }),
+    ).toEqual(["lib/gh.ts"]);
+  });
+
+  it("should not cite an exported helper called only inside another file's cache scope", () => {
+    expect(
+      cited({
+        "lib/gh.ts": "export async function raw(u) { return fetch(u) }\n",
+        "lib/data.ts":
+          "import { raw } from './gh'\nexport async function load(u) {\n  'use cache'\n  return raw(u)\n}\n",
+        "app/page.tsx":
+          "import { load } from '../lib/data'\nexport default async function Page() {\n  return load('x')\n}\n",
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe("single-file would-apply conditions", () => {
   it("should suggest cacheLife for a cache scope that sets none", () => {
     const context = project({ "app/a.ts": "'use cache'\nexport const x = 1\n" });

@@ -80,8 +80,7 @@ not-evaluated config/next-config-js/turbopackLocalPostcssConfig
 not-evaluated config/next-config-js/turbopackMemoryEviction
 not-evaluated config/next-config-js/turbopackPluginRuntimeStrategy
 not-evaluated config/next-config-js/turbopackRustReactCompiler
-would-apply config/next-config-js/typedRoutes
-  src/app/[locale]/page.tsx
+not-evaluated config/next-config-js/typedRoutes
 not-evaluated config/next-config-js/typescript
 not-evaluated config/next-config-js/urlImports
 not-evaluated config/next-config-js/useLightningcss

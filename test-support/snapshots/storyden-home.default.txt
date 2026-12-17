@@ -4,9 +4,6 @@ constraints checked 16, contradicted 1
 used components/font (1)
 not-evaluated components/form
 used components/image (7)
-  also would apply
-    src/app/(home)/sections/HeroSection.tsx
-    src/app/(home)/sections/ScreenshotSection.tsx
 used components/link (2)
 used components/script (1)
 not-evaluated config/eslint
@@ -45,9 +42,7 @@ not-evaluated config/next-config-js/pageExtensions
 not-evaluated config/next-config-js/poweredByHeader
 not-evaluated config/next-config-js/productionBrowserSourceMaps
 not-evaluated config/next-config-js/proxyClientMaxBodySize
-would-apply config/next-config-js/reactCompiler
-  src/components/ai/page-actions.tsx
-  src/styled-system/jsx/factory.mjs
+not-evaluated config/next-config-js/reactCompiler
 not-evaluated config/next-config-js/reactMaxHeadersLength
 used config/next-config-js/reactStrictMode (1)
 used config/next-config-js/redirects (1)
@@ -65,9 +60,7 @@ not-evaluated config/next-config-js/turbopack
 not-evaluated config/next-config-js/turbopackFileSystemCache
 not-evaluated config/next-config-js/turbopackIgnoreIssue
 not-evaluated config/next-config-js/turbopackLocalPostcssConfig
-would-apply config/next-config-js/typedRoutes
-  src/app/(home)/sections/HeroSection.tsx
-  src/app/(home)/sections/MilspecSection.tsx
+not-evaluated config/next-config-js/typedRoutes
 not-evaluated config/next-config-js/typescript
 not-evaluated config/next-config-js/urlImports
 not-evaluated config/next-config-js/useLightningcss
@@ -124,8 +117,7 @@ not-evaluated functions/catchError
 not-evaluated functions/connection
 not-evaluated functions/cookies
 not-evaluated functions/draft-mode
-would-apply functions/fetch
-  src/app/(home)/page.tsx
+not-evaluated functions/fetch
 not-evaluated functions/forbidden
 not-evaluated functions/generate-image-metadata
 used functions/generate-metadata (2)

@@ -19,6 +19,7 @@ import {
   UnrecordedReopeningError,
   UsedDetectionBuildTierError,
 } from "../errors.js";
+import { withheldWhenRarelyAdopted } from "./adoption.js";
 import { COMPONENT_PREDICATES } from "./components.js";
 import {
   CONFIG_OPTION,
@@ -128,7 +129,7 @@ export const ALL_PREDICATES: readonly PredicateSet[] = [
   ...DIRECTIVE_PREDICATES,
   ...COMPONENT_PREDICATES,
   ...CONFIG_PREDICATES,
-];
+].map(withheldWhenRarelyAdopted);
 
 /**
  * Joins the derived surface with the authored predicates, and reports the gap in both

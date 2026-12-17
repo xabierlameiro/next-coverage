@@ -97,9 +97,61 @@ dossier and spliit already fail `tsc` without the option (683 and 116 errors: ge
 clone does not carry), so a link in a file that fails earlier may go unchecked there. briOS and
 hackerai type-check clean before.
 
+## Configuration findings
+
+The same readers judged what the tool says about configuration already written: options that
+restate a default (`constraints`, `restates-default`), files placed where Next.js does not load
+them (`off-level-file`), tags or paths no code matches (`unmatched`) and client code reaching server
+modules (`leaks`). `cases.mjs <projects> <out-dir> config` extracts them, `brief-config.md` is the
+rubric and `ledger-config.json` the result. Sample *a* is the twelve projects above; sample *b*,
+in `projects-b.json`, is twelve younger ones drawn at random from `corpus/projects.txt`.
+
+| kind | adopt | marginal | dismiss | wrong |
+| --- | ---: | ---: | ---: | ---: |
+| `off-level-file` | 3 | 0 | 0 | 0 |
+| `unmatched` | 1 | 7 | 2 | 0 |
+| `restates-default` | 0 | 9 | 4 | 0 |
+| `leak` | 0 | 1 | 0 | 0 |
+| **total (a 15, b 12)** | 4 | 17 | 6 | 0 |
+
+The four `adopt` are bugs the project does not know it has:
+
+| case | what happens |
+| --- | --- |
+| jqlang/playground `middleware.ts` | at the root while the app is in `src/app`: the `/jq` redirect never runs |
+| brianlovin/briOS `instrumentation.ts` | at the root while the app is in `src/app`: Sentry's `register` and `onRequestError` never run |
+| karthiknitt/ai-saas-starter-kit `proxy.ts` | at the root while the app is in `src/app`: the auth redirect, the Arcjet check and the security headers never run |
+| sadmann7/tablecn `cacheTag("estimated-hours-range")` | `updateTask` changes `estimatedHours` and refreshes every other tag but this one, so the range stays stale until `cacheLife("hours")` expires |
+
+No finding was wrong. `restates-default` is right every time and worth a line at most: deleting an
+option that changes nothing, and four of the thirteen are pinned on purpose with a comment saying
+why. The other `unmatched` are leftovers: packages listed but not installed, `revalidatePath` on
+paths no route serves, tags left to `cacheLife` on purpose. The two dismissed name packages that
+are installed only as dependencies of a declared one.
+
+## The younger sample
+
+The default preset's suggestions on sample *b* (`ledger-b.json`): 54 cases, 4.5 a project against
+6.3 on sample *a*.
+
+| sample | cases | adopt | marginal | dismiss | wrong |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| a | 76 | 1 | 24 | 47 | 4 |
+| b | 54 | 3 | 24 | 25 | 2 |
+
+The three `adopt`: raw internal anchors in two projects that use `Link` everywhere else, and a
+`loading` file for an app whose pages await slow upstream APIs. Younger projects adopt more, but
+still one suggestion in eighteen. The dismissals repeat the reasons above.
+
+The two wrong cases:
+
+| case | what the tool missed |
+| --- | --- |
+| YashM20/devfolio `components/link` | `/vcard` is a route handler serving a download, not a page |
+| DreambaseAI/skillsdocs `use-cache` | the cited `fetch` calls run inside `use cache` functions and are left uncached on purpose |
+
 ## Limits
 
-- The projects are mature and well maintained; several already use advanced APIs. A younger
-  codebase would likely adopt more.
+- Sample *a* is mature and well maintained. Sample *b* is younger but small: twelve projects.
 - The readers were told to prefer `marginal` or `dismiss` when unsure.
 - One reading per case. Re-read cases agreed with the reader.

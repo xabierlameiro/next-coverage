@@ -1,7 +1,7 @@
 {
   "name": "next-coverage",
   "version": "0.3.0",
-  "description": "API surface coverage report for Next.js App Router projects: what you use, what would apply, what does not.",
+  "description": "Reads a Next.js App Router project against the docs its installed next ships: configuration the framework will not honour, the APIs you use, and the ones that would apply.",
   "keywords": [
     "nextjs",
     "app-router",

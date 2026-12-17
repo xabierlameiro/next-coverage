@@ -94,8 +94,7 @@ not-evaluated file-conventions/metadata/app-icons
 not-evaluated file-conventions/metadata/manifest
 not-evaluated file-conventions/metadata/opengraph-image
 not-evaluated file-conventions/metadata/robots
-would-apply file-conventions/metadata/sitemap
-  app
+not-evaluated file-conventions/metadata/sitemap
 not-evaluated file-conventions/middleware
 used file-conventions/not-found (2)
 used file-conventions/page (7)

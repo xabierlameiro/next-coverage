@@ -5,8 +5,10 @@
 [![node](https://img.shields.io/node/v/next-coverage)](package.json)
 [![license](https://img.shields.io/npm/l/next-coverage)](LICENSE)
 
-**API surface coverage for Next.js App Router projects.** It does not score your code or hunt for
-bugs. It answers one question: *which parts of the framework are you leaving on the table?*
+**Reads a Next.js App Router project against the documentation its installed `next` ships.** It
+reports what the framework will not do the way your code expects: a `middleware.ts` it never
+loads, a cache tag nothing refreshes, a redirect that shadows a page. Beside that, it lists which
+documented APIs you use, where, and the ones a condition in your code makes relevant.
 
 ```bash
 npx next-coverage            # in the directory of a Next.js app
@@ -21,8 +23,10 @@ Every Next.js API lands in one of three buckets:
 | **Would apply** | It does not appear, but a detectable condition in your code makes it relevant. Reported with what was seen, what adopting it buys, and the page that documents it. |
 | **Not applicable** | Ruled out by an explicit signal. Silenced, but still visible. |
 
-The value lives in the second bucket. Because the tool never claims something is *wrong*, a bad
-guess costs you a dismissed suggestion, not a false positive.
+On 24 real projects ([`corpus/value/`](corpus/value/README.md)) the findings worth acting on were
+about configuration as it stands: three proxy, middleware or instrumentation files Next.js never
+loaded, and a cache tag nothing refreshed, with none of 27 configuration findings wrong. Suggestions
+were adopted far less often, 4 of 130, so the default preset holds back the kinds nobody adopted.
 
 ## Requirements
 
@@ -96,12 +100,25 @@ suggest APIs your project does not have, or miss the ones it does.
 
 ## Presets
 
-The default preset only runs heuristics whose condition is provable. Ones that report what was
-observed rather than what was proven are opt-in:
+The default preset only runs heuristics whose condition is provable and that maintainers act on.
+Two kinds are opt-in: conditions that report what was observed rather than what was proven, and
+six whose condition holds but whose suggestion the value audit never saw adopted:
+
+| entry | adopted |
+| --- | ---: |
+| `components/image` | 0 of 19 |
+| `config/next-config-js/typedRoutes` | 0 of 18 |
+| `functions/generate-static-params` | 0 of 16 |
+| `config/next-config-js/reactCompiler` | 0 of 12 |
+| `file-conventions/metadata/sitemap` | 0 of 7 |
+| `functions/fetch` | 0 of 6 |
+
+The projects had already chosen otherwise (raw images that are data URLs or uploads, params that
+only exist at runtime, an app behind a login), or the gain held on any project alike.
 
 ```bash
-npx next-coverage            # provable conditions only
-npx next-coverage --strict   # also the observed ones
+npx next-coverage            # proven conditions that get adopted
+npx next-coverage --strict   # also the observed ones and the six above
 ```
 
 The report always states how many suggestions the active preset withheld, so a silent cap cannot

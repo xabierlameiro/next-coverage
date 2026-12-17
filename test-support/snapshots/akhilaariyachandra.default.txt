@@ -155,9 +155,6 @@ not-evaluated functions/generate-image-metadata
 used functions/generate-metadata (2)
 not-evaluated functions/generate-sitemaps
 used functions/generate-static-params (2)
-  also would apply
-    app/(site)/[...segment]/page.tsx
-    app/studio/[[...tool]]/page.tsx
 not-evaluated functions/generate-viewport
 not-evaluated functions/headers
 not-evaluated functions/image-optimizer-transform

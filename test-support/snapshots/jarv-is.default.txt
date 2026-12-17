@@ -4,8 +4,6 @@ constraints checked 18, contradicted 0
 used components/font (1)
 not-evaluated components/form
 used components/image (5)
-  also would apply
-    app/notes/[slug]/opengraph-image.tsx
 used components/link (9)
 not-evaluated components/script
 not-evaluated config/eslint

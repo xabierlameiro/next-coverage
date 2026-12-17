@@ -126,7 +126,7 @@ export function renderHelp(version: string): string {
   return [
     `next-coverage ${version}`,
     "",
-    "API surface coverage for a Next.js App Router project.",
+    "Reads a Next.js App Router project against the docs its installed next ships.",
     "",
     "Usage:",
     "  next-coverage [directory] [options]",

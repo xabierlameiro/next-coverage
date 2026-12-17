@@ -45,6 +45,8 @@ const CASES: readonly {
     id: "components/image",
     fixture: "incomplete-app",
     evidence: fileIn("incomplete-app", "app", "galeria", "page.tsx"),
+    // Withheld from the default preset for want of adoption: see `adoption.ts`.
+    strict: true,
   },
   {
     id: "components/link",
@@ -65,11 +67,15 @@ const CASES: readonly {
     id: "config/next-config-js/reactCompiler",
     fixture: "incomplete-app",
     evidence: fileIn("incomplete-app", "app", "memo", "page.tsx"),
+    // Withheld from the default preset for want of adoption: see `adoption.ts`.
+    strict: true,
   },
   {
     id: "config/next-config-js/typedRoutes",
     fixture: "incomplete-app",
     evidence: fileIn("incomplete-app", "app", "navegacion", "page.tsx"),
+    // Withheld from the default preset for want of adoption: see `adoption.ts`.
+    strict: true,
   },
   {
     id: "config/next-config-js/urlImports",
@@ -96,6 +102,8 @@ const CASES: readonly {
     id: "functions/generate-static-params",
     fixture: "incomplete-app",
     evidence: fileIn("incomplete-app", "app", "articulo", "[slug]", "page.tsx"),
+    // Withheld from the default preset for want of adoption: see `adoption.ts`.
+    strict: true,
   },
   {
     id: "file-conventions/loading",
@@ -134,6 +142,8 @@ const CASES: readonly {
     id: "functions/fetch",
     fixture: "overconfigured-app",
     evidence: fileIn("overconfigured-app", "app", "datos", "page.tsx"),
+    // Withheld from the default preset for want of adoption: see `adoption.ts`.
+    strict: true,
   },
   {
     id: "directives/use-cache-private",
@@ -173,6 +183,8 @@ const CASES: readonly {
     fixture: "incomplete-app",
     evidence: fileIn("incomplete-app", "app"),
     saying: "the project serves 18 pages and declares no sitemap",
+    // Withheld from the default preset for want of adoption: see `adoption.ts`.
+    strict: true,
   },
   {
     id: "file-conventions/metadata/manifest",
@@ -460,7 +472,7 @@ describe("every authored condition fires against a project built to trigger it",
    */
   describe("a raw img the project exempted on purpose", () => {
     const evidenceForImage = () => {
-      const verdict = conditionOf(predicateFor("components/image"), false)(
+      const verdict = conditionOf(predicateFor("components/image"), true)(
         fixtureContext("incomplete-app"),
         surfaceOf("components/image"),
       );

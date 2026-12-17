@@ -724,9 +724,65 @@ export function runsOnTheServer(context: PredicateContext): (file: SourceFileRec
 export function plainServerFetches(context: PredicateContext): SourceFileRecord[] {
   // `public/` is one of the signals now, so the path check it used to keep is gone with it.
   const onTheServer = runsOnTheServer(context);
-  return productionFiles(context.sources).filter(
-    (file) => file.plainFetchCalls > 0 && onTheServer(file),
+  const conventions = conventionFilePaths(context);
+  const production = productionFiles(context.sources);
+  return production.filter(
+    (file) =>
+      file.plainFetchOwners.length > 0 &&
+      onTheServer(file) &&
+      (conventions.has(file.path) || anUncachedPathReaches(file, production)),
   );
+}
+
+/**
+ * Whether code outside every cache scope reaches one of the file's plain fetches.
+ *
+ * A fetch inside a cache scope has its freshness stated by the scope, and so has one in a helper
+ * only cached functions call: DreambaseAI/skillsdocs leaves the options off on purpose there. The
+ * walk follows the export another file uses outside a cache scope, through the declarations it
+ * uses, and stops at a cached one. Anything the records cannot follow — a fetch at module level, a
+ * re-export, a dynamic, namespace or default import — is taken to reach it.
+ */
+function anUncachedPathReaches(
+  file: SourceFileRecord,
+  production: readonly SourceFileRecord[],
+): boolean {
+  const owners = new Set(file.plainFetchOwners);
+  if (owners.has("*")) return true;
+  const cached = new Set(file.cachedDeclarations);
+  const reaches = (exported: string): boolean => {
+    if (!file.topLevelUses.has(exported)) return true;
+    const seen = new Set<string>();
+    const pending = [exported];
+    while (pending.length > 0) {
+      const name = pending.pop() as string;
+      if (seen.has(name) || cached.has(name)) continue;
+      seen.add(name);
+      if (owners.has(name)) return true;
+      pending.push(...(file.topLevelUses.get(name) ?? []));
+    }
+    return false;
+  };
+  for (const importer of production) {
+    if (importer.path === file.path) continue;
+    for (const reference of importer.moduleReferences) {
+      if (reference.resolution.kind !== "internal" || reference.resolution.path !== file.path) {
+        continue;
+      }
+      if (reference.typeOnly || reference.erased) continue;
+      if (reference.kind !== "import") return true;
+      const bindings = (importer.imports.get(reference.specifier) ?? []).filter(
+        (binding) => !binding.typeOnly,
+      );
+      if (bindings.length === 0) return true;
+      const uncached = bindings.some(
+        (binding) =>
+          importer.referencedOutsideCacheScopes.has(binding.local) && reaches(binding.imported),
+      );
+      if (uncached) return true;
+    }
+  }
+  return false;
 }
 
 export const PLAIN_FETCH_NOTE =

@@ -376,13 +376,6 @@ export type SourceFileRecord = {
    */
   readonly socialImagePaths: readonly string[];
   readonly extendedFetchCalls: number;
-  /**
-   * Calls to `fetch` stating nothing about their caching: no options argument, or one whose object
-   * literal carries neither `cache` nor `next`. An options argument that is a variable or holds a
-   * spread is not one of these — what it carries is not readable, and a call whose options nobody
-   * wrote down is not a call that said nothing.
-   */
-  readonly plainFetchCalls: number;
   /** Bare identifiers this file calls. Recorded for future heuristics, never trusted alone. */
   readonly calledIdentifiers: ReadonlySet<string>;
   /**
@@ -417,6 +410,21 @@ export type SourceFileRecord = {
    * `verifyAbuseTurnstile`, called only by a route handler, holds the fetch.
    */
   readonly noStoreFetchOwners: readonly string[];
+  /**
+   * A plain fetch states nothing about its caching: no options argument, or an object literal
+   * carrying neither `cache` nor `next`. An options argument that is a variable or holds a spread is
+   * not one — what it carries is not readable.
+   *
+   * The top-level declarations holding a plain fetch outside any cache-scope body, or `*` for one
+   * that runs at module level or in the default export. Empty when the file's prologue opens a
+   * cache scope. Measured: DreambaseAI/skillsdocs leaves the options off every fetch on purpose,
+   * because each runs inside a `"use cache"` function or a helper only such functions call.
+   */
+  readonly plainFetchOwners: readonly string[];
+  /** Top-level declarations whose body opens a cache scope: a walk for an uncached path stops there. */
+  readonly cachedDeclarations: readonly string[];
+  /** Identifiers written outside every cache-scope body, so a binding used there is used uncached. */
+  readonly referencedOutsideCacheScopes: ReadonlySet<string>;
   /**
    * String literals the file assigns to a `src` property. A web app manifest declares its icons
    * this way, and reading them here costs one branch of a walk that already happens.
@@ -1634,7 +1642,6 @@ function parseFile(
   let defaultExportAwaitsData = false;
   let defaultEndingCall: string | undefined;
   let extendedFetchCalls = 0;
-  let plainFetchCalls = 0;
 
   /** Whether any named function the walk is inside is a component or a hook. */
   let inHookScope = false;
@@ -1855,7 +1862,6 @@ function parseFile(
         const cache = fetchCacheOf(node);
         if (cache !== undefined) fetchCaches.push(cache);
       }
-      if (isPlainFetch(node)) plainFetchCalls += 1;
       const bodyRead = bodyReadOf(node);
       if (bodyRead !== undefined) bodyReads.push(bodyRead);
       const method = ts.isPropertyAccessExpression(node.expression)
@@ -1948,7 +1954,6 @@ function parseFile(
     defaultExportAwaitsData,
     defaultExportOnlySignals,
     extendedFetchCalls,
-    plainFetchCalls,
     calledIdentifiers,
     environmentReads,
     cacheScopes,
@@ -1956,6 +1961,7 @@ function parseFile(
     fetchTags,
     fetchCaches,
     noStoreFetchOwners: noStoreFetchOwnersOf(source),
+    ...plainFetchReachOf(source),
     srcValues,
     userAgents,
     bodyReads,
@@ -2213,6 +2219,87 @@ function noStoreFetchOwnersOf(source: ts.SourceFile): string[] {
     }
   }
   return [...owners].sort();
+}
+
+function opensCacheScope(statements: readonly ts.Statement[]): boolean {
+  return directivesOf(statements).some(
+    (directive) => directive === "use cache" || directive.startsWith("use cache:"),
+  );
+}
+
+function blockBodyOf(node: ts.Node): ts.Block | undefined {
+  if (
+    (ts.isFunctionDeclaration(node) ||
+      ts.isFunctionExpression(node) ||
+      ts.isArrowFunction(node) ||
+      ts.isMethodDeclaration(node)) &&
+    node.body !== undefined &&
+    ts.isBlock(node.body)
+  ) {
+    return node.body;
+  }
+  return undefined;
+}
+
+function plainFetchReachOf(source: ts.SourceFile): {
+  plainFetchOwners: string[];
+  cachedDeclarations: string[];
+  referencedOutsideCacheScopes: Set<string>;
+} {
+  const referenced = new Set<string>();
+  if (opensCacheScope(source.statements)) {
+    return {
+      plainFetchOwners: [],
+      cachedDeclarations: [],
+      referencedOutsideCacheScopes: referenced,
+    };
+  }
+  const owners = new Set<string>();
+  const cached = new Set<string>();
+  const walk = (node: ts.Node, owner: string, inScope: boolean): void => {
+    const body = blockBodyOf(node);
+    const scoped = inScope || (body !== undefined && opensCacheScope(body.statements));
+    if (!scoped) {
+      if (ts.isIdentifier(node)) referenced.add(node.text);
+      if (ts.isCallExpression(node) && isPlainFetch(node)) owners.add(owner);
+    }
+    ts.forEachChild(node, (child) => walk(child, owner, scoped));
+  };
+  for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement)) continue;
+    if (
+      (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
+      statement.name &&
+      !isDefaultExported(statement)
+    ) {
+      const body = blockBodyOf(statement);
+      if (body !== undefined && opensCacheScope(body.statements)) cached.add(statement.name.text);
+      walk(statement, statement.name.text, false);
+    } else if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        const initializer = declaration.initializer;
+        // Only a function runs later; any other initializer runs when the module loads.
+        const deferred =
+          ts.isIdentifier(declaration.name) &&
+          initializer !== undefined &&
+          (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer));
+        if (deferred) {
+          const body = blockBodyOf(initializer);
+          if (body !== undefined && opensCacheScope(body.statements)) {
+            cached.add((declaration.name as ts.Identifier).text);
+          }
+        }
+        walk(declaration, deferred ? (declaration.name as ts.Identifier).text : "*", false);
+      }
+    } else {
+      walk(statement, "*", false);
+    }
+  }
+  return {
+    plainFetchOwners: [...owners].sort(),
+    cachedDeclarations: [...cached].sort(),
+    referencedOutsideCacheScopes: referenced,
+  };
 }
 
 function topLevelUsesOf(source: ts.SourceFile): ReadonlyMap<string, readonly string[]> {

@@ -6,6 +6,37 @@ entry from the Conventional Commits merged to `main`. The project follows
 the JSON contract. `schemaVersion` in the JSON output moves whenever its shape does, and the entry
 says so.
 
+## [0.4.0](https://github.com/xabierlameiro/next-coverage/compare/v0.3.0...v0.4.0) (2026-12-17)
+
+
+### Features
+
+* **catalog:** withhold suggestions nobody adopted to --strict ([#86](https://github.com/xabierlameiro/next-coverage/issues/86)) ([d4f02b9](https://github.com/xabierlameiro/next-coverage/commit/d4f02b91c1940788a0d2591778115dab5c6a0ce0))
+
+
+### Bug Fixes
+
+* **catalog:** skip anchors to route handlers in the link condition ([#84](https://github.com/xabierlameiro/next-coverage/issues/84)) ([60b9c3d](https://github.com/xabierlameiro/next-coverage/commit/60b9c3d5ab7d3d3d89943fc53f571b6315586739))
+* **catalog:** skip plain fetches behind a cache scope ([#85](https://github.com/xabierlameiro/next-coverage/issues/85)) ([055bddc](https://github.com/xabierlameiro/next-coverage/commit/055bddc9d719c181cf4ab9e68819b48d4625f141))
+* cite useParams only where a component or hook reads the params ([#78](https://github.com/xabierlameiro/next-coverage/issues/78)) ([110ad40](https://github.com/xabierlameiro/next-coverage/commit/110ad40bb0566ece854dca4fce2f67312cd9191d))
+* count generateStaticParams from the segment's layout ([#80](https://github.com/xabierlameiro/next-coverage/issues/80)) ([9c45234](https://github.com/xabierlameiro/next-coverage/commit/9c45234627275f2805e85c034032c0a3f3eaa502))
+* count only route-group segments that serve a URL ([#72](https://github.com/xabierlameiro/next-coverage/issues/72)) ([d7ea05a](https://github.com/xabierlameiro/next-coverage/commit/d7ea05a28320184ae4befebcf0d9d2ce70d88c80))
+* discover a workspace member that leaves next to the root ([#68](https://github.com/xabierlameiro/next-coverage/issues/68)) ([4138824](https://github.com/xabierlameiro/next-coverage/commit/4138824d11843693647cc943b679b0ff9d0de4c9))
+* do not follow imports the compiler erases into the client closure ([#67](https://github.com/xabierlameiro/next-coverage/issues/67)) ([9ab0b4d](https://github.com/xabierlameiro/next-coverage/commit/9ab0b4d05e3b72e6d7b9b12ff65613358ffb52ac))
+* do not suggest useLightningcss over a PostCSS configuration ([#76](https://github.com/xabierlameiro/next-coverage/issues/76)) ([40a5309](https://github.com/xabierlameiro/next-coverage/commit/40a53093e08a102bf95abe82192ffdd31a25f34c))
+* drop four suggestions whose condition the framework does not honour ([#69](https://github.com/xabierlameiro/next-coverage/issues/69)) ([83115ef](https://github.com/xabierlameiro/next-coverage/commit/83115efef8d70e90180c67b8df728b6448c21369))
+* follow the imported export to the no-store fetch in serverComponentsHmrCache ([#82](https://github.com/xabierlameiro/next-coverage/issues/82)) ([6b36a1a](https://github.com/xabierlameiro/next-coverage/commit/6b36a1ab4716009e70aaeb46fc03c88871f80cde))
+* ground the instant, cookies and headers restatements ([#70](https://github.com/xabierlameiro/next-coverage/issues/70)) ([3d425da](https://github.com/xabierlameiro/next-coverage/commit/3d425daa89111cd594a1ca07bc643b6b78350f50))
+* read cache tags passed as constants imported from another file ([#66](https://github.com/xabierlameiro/next-coverage/issues/66)) ([21b5f7c](https://github.com/xabierlameiro/next-coverage/commit/21b5f7c6f9145829727f380d33fe1f99d7bfb5c1))
+* read proxy, middleware and instrumentation where Next.js reads them ([#63](https://github.com/xabierlameiro/next-coverage/issues/63)) ([fa7e63c](https://github.com/xabierlameiro/next-coverage/commit/fa7e63c69d4827e7c1f73ea875206854257d2440))
+* read the barrel a subpath import names for optimizePackageImports ([#73](https://github.com/xabierlameiro/next-coverage/issues/73)) ([051ca98](https://github.com/xabierlameiro/next-coverage/commit/051ca9861aef5092000bfb36b5f1bfe1958432f8))
+* refuse turbopackChunking and turbopackMemoryEviction again ([#77](https://github.com/xabierlameiro/next-coverage/issues/77)) ([4755ab0](https://github.com/xabierlameiro/next-coverage/commit/4755ab01c3eace017b25626b4923f75824eb55e9))
+* skip pages that only redirect or 404 in loading and generateStaticParams ([#81](https://github.com/xabierlameiro/next-coverage/issues/81)) ([1bb1242](https://github.com/xabierlameiro/next-coverage/commit/1bb1242e18886ac73b63167d9f8bcb808490c24d))
+* suggest notFound and the client hooks only where they can run ([#71](https://github.com/xabierlameiro/next-coverage/issues/71)) ([052b19c](https://github.com/xabierlameiro/next-coverage/commit/052b19c27a666f7c69dd3082d7d48d5e3e6dbef5))
+* suggest unstable_rethrow only where the called export throws ([#75](https://github.com/xabierlameiro/next-coverage/issues/75)) ([0902ba1](https://github.com/xabierlameiro/next-coverage/commit/0902ba19df8e7e27d60f63bfb802af9e199fb555))
+* thread route parameters only from segments that declare them ([#74](https://github.com/xabierlameiro/next-coverage/issues/74)) ([72c07dc](https://github.com/xabierlameiro/next-coverage/commit/72c07dc724181969475d88a71a9aeb015caf7df3))
+* withhold unmatched cache tags when the other side is unreadable ([#65](https://github.com/xabierlameiro/next-coverage/issues/65)) ([04fb1fa](https://github.com/xabierlameiro/next-coverage/commit/04fb1fa9441b38ce302eb55576685fa436d22db7))
+
 ## [0.3.0](https://github.com/xabierlameiro/next-coverage/compare/v0.2.0...v0.3.0) (2026-12-16)
 
 

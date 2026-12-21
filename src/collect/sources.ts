@@ -533,11 +533,7 @@ export type SourceFileRecord = {
 
 /** What a reading of a file placed it outside the Next.js server runtime. */
 export type ElsewhereSignal =
-  | "public-asset"
-  | "service-worker"
-  | "pages-router"
-  | "node-script"
-  | "tool-config";
+  "public-asset" | "service-worker" | "pages-router" | "node-script" | "tool-config";
 
 /**
  * How the project's specifiers landed. Disclosed, so no closure built on them reads as complete.

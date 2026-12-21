@@ -72,8 +72,7 @@ export type Verdict = NoMatch | Match;
  * other half is authored rather than leaving it to a reader to notice the line missing.
  */
 export type Suggestion =
-  | NoMatch
-  | (Match & { readonly gain: string; readonly reasons?: readonly Reason[] });
+  NoMatch | (Match & { readonly gain: string; readonly reasons?: readonly Reason[] });
 
 /**
  * One of several conditions a would-apply match was composed from: its sentence, what adopting buys,

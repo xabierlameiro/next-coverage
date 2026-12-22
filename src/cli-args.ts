@@ -10,7 +10,10 @@ import type { Preset } from "./catalog/types.js";
 export const EXIT = {
   /** The project was analysed. What the report found does not change this: it is not a gate. */
   ok: 0,
-  /** The invocation was wrong: an unrecognised flag, or more than one directory. */
+  /**
+   * What the caller wrote was wrong: an unrecognised flag, more than one directory, or a file of
+   * dismissed findings that cannot be read as one.
+   */
   usage: 1,
   /** There was nothing to analyse: no Next.js project, or no App Router. */
   nothingToAnalyse: 2,
@@ -29,7 +32,7 @@ export type ExitStatus = (typeof EXIT)[keyof typeof EXIT];
 /** The statuses `--help` lists. Kept beside `EXIT` so the help cannot fall behind it. */
 export const EXIT_DESCRIPTIONS: readonly { readonly status: ExitStatus; readonly why: string }[] = [
   { status: EXIT.ok, why: "the project was analysed" },
-  { status: EXIT.usage, why: "the invocation was wrong" },
+  { status: EXIT.usage, why: "the invocation or next-coverage.json was wrong" },
   { status: EXIT.nothingToAnalyse, why: "no Next.js project, or no App Router" },
   { status: EXIT.internalError, why: "an internal error" },
   { status: EXIT.surfaceUnavailable, why: "no installed Next.js to derive a surface from" },

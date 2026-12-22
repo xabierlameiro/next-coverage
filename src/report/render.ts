@@ -1,4 +1,5 @@
 import type { ElsewhereSignal, MissingPackage } from "../collect/sources.js";
+import { SUPPRESSIONS_FILE } from "../collect/suppressions.js";
 import type { StopReason } from "../types.js";
 import type { ClassifiedEntry, CoverageResult, SkippedLink } from "./classify.js";
 import { spellingControls } from "./control-characters.js";
@@ -646,14 +647,20 @@ export function renderReport(analysed: CoverageResult, asked: RenderOptions): st
   const missing = missingPackagesNote(result.missingPackages);
   if (missing !== undefined) notes.push(missing);
   if (result.constraintsChecked > 0) {
-    const verdict =
-      result.constraintsContradicted === 0
+    const hidden = result.entries.some((entry) =>
+      entry.suppressed?.some((rule) => rule.hides.includes("constraints")),
+    );
+    // "none contradicted" is a claim about the project, and a dismissal does not make it true.
+    const verdict = hidden
+      ? `${result.constraintsContradicted} contradicted and not suppressed`
+      : result.constraintsContradicted === 0
         ? "none contradicted"
         : `${result.constraintsContradicted} contradicted`;
     notes.push(
       `${plural(result.constraintsChecked, "documented constraint", "documented constraints")} checked, ${verdict}`,
     );
   }
+  notes.push(...suppressionNotes(result));
   // Why that figure is the figure. One line per option, because the reason already names it and a
   // count would restate the very thing this exists to stop being the whole answer: a check that
   // could not run lowers the number above and, without this, says nothing else at all.
@@ -907,6 +914,7 @@ export function renderFindings(analysed: CoverageResult, asked: RenderOptions): 
       `${plural(result.verdictsAgainstANewerRelease, "verdict was", "verdicts were")} measured against a newer release than the one installed`,
     );
   }
+  notes.push(...suppressionNotes(result));
   notes.push("run without --findings for the inventory, the client weight and the full disclosure");
   for (const note of notes) lines.push(`  ${paint(note, DIM, options.colour)}`);
 
@@ -958,6 +966,8 @@ export function renderStop(stopped: StopReason, colour: boolean): string {
         return reason.hasPagesRouter
           ? `${reason.root} uses the Pages Router. next-coverage only reads the App Router.`
           : `${reason.root} has no app directory.`;
+      case "invalid-suppressions":
+        return `${reason.file} could not be used: ${reason.problem}.`;
       case "workspace-root": {
         const { named, count, instruction } = offeredApps(reason.apps);
         return `${reason.root} is a workspace root, not a project. It holds ${count}; ${instruction}:\n\n  ${named}`;
@@ -1085,6 +1095,33 @@ function removedOptionNotes(removed: CoverageResult["removedOptions"]): string[]
     (found) =>
       `${found.option} is set, and Next.js ${found.removedIn} removed it, so the build ignores it: ${found.migration}`,
   );
+}
+
+/**
+ * What the project dismissed, named entry by entry with the reason it gave, and the dismissals that
+ * hid nothing. Printed in both views: a shorter report has to say what made it shorter.
+ */
+function suppressionNotes(result: CoverageResult): string[] {
+  const notes: string[] = [];
+  if (result.suppressedEntries > 0) {
+    notes.push(
+      `${plural(result.suppressedEntries, "entry has", "entries have")} findings suppressed in ${SUPPRESSIONS_FILE}:`,
+    );
+    for (const entry of result.entries) {
+      for (const rule of entry.suppressed ?? []) {
+        notes.push(`  ${entry.id} (${rule.hides.join(", ")}): ${rule.reason}`);
+      }
+    }
+  }
+  for (const rule of result.unusedSuppressions) {
+    const files = rule.files === undefined ? "" : ` in ${rule.files.join(", ")}`;
+    notes.push(
+      rule.why === "unknown-entry"
+        ? `${SUPPRESSIONS_FILE} suppresses ${rule.entry}, which names no API this version documents`
+        : `${SUPPRESSIONS_FILE} suppresses ${rule.entry}${files}, and nothing was reported there`,
+    );
+  }
+  return notes;
 }
 
 function skippedLinksNote(skipped: CoverageResult["skippedLinks"]): string | undefined {

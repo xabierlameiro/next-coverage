@@ -26,6 +26,7 @@ import type { Declaration, Ledger } from "../collect/ledger.js";
 import { EMPTY_LEDGER } from "../collect/ledger.js";
 import type { ElsewhereSignal, HeldUnread, MissingPackage } from "../collect/sources.js";
 import { frameworkModulesHeldUnread, placedElsewhere } from "../collect/sources.js";
+import type { Suppression } from "../collect/suppressions.js";
 import type { WeightContrast, WeightReport } from "../collect/weight.js";
 import { EMPTY_WEIGHT_CONTRAST, EMPTY_WEIGHTS } from "../collect/weight.js";
 import { MissingEvidenceError, MissingGainError } from "../errors.js";
@@ -131,6 +132,27 @@ export type ClassifiedEntry = {
    * using that API, and moving it would misstate adoption.
    */
   readonly constraints?: { readonly note: string; readonly items: readonly ConstraintFinding[] };
+  /** The project's dismissals that hid something of this entry, and what each one hid. */
+  readonly suppressed?: readonly SuppressedBy[];
+};
+
+/** A field of an entry a dismissal can empty, or the suggestion its bucket carries. */
+export type SuppressedChannel =
+  | "would-apply"
+  | "alsoWouldApply"
+  | "unmatched"
+  | "leaks"
+  | "directivesWithoutReason"
+  | "constraints";
+
+export type SuppressedBy = Suppression & { readonly hides: readonly SuppressedChannel[] };
+
+/**
+ * A dismissal that hid nothing: the finding is gone, or the id names no API the installed version
+ * documents, which a misspelling and an upgrade both cause.
+ */
+export type UnusedSuppression = Pick<Suppression, "entry" | "files"> & {
+  readonly why: "hid-nothing" | "unknown-entry";
 };
 
 export type CoverageResult = {
@@ -303,6 +325,9 @@ export type CoverageResult = {
   readonly weights: WeightReport;
   /** How far this tool's ordering of those routes agrees with the one the build recorded. */
   readonly weightContrast: WeightContrast;
+  /** Entries a dismissal of the project hid something of. The other figures count what is left. */
+  readonly suppressedEntries: number;
+  readonly unusedSuppressions: readonly UnusedSuppression[];
 };
 
 function checked(id: string, predicate: string, verdict: Verdict): Verdict {
@@ -419,7 +444,7 @@ function unmatchedFor(id: string, ledger: Ledger) {
  * The client directive is the entry that describes the boundary, so it is where a module found on
  * the wrong side of it is reported.
  */
-const LEAK_ENTRY = "directives/use-client";
+export const LEAK_ENTRY = "directives/use-client";
 
 function leaksFor(id: string, boundary: BoundaryReport) {
   if (id !== LEAK_ENTRY || boundary.leaks.length === 0) return undefined;
@@ -475,15 +500,18 @@ const CONSTRAINT_NOTES = {
     "the page names what this option needs to apply at all, and the project does not have it",
 } as const;
 
-function constraintsFor(id: string, constraints: ConstraintReport) {
-  const items = constraints.findings.filter((finding) => finding.entry === id);
-  if (items.length === 0) return undefined;
+/** What the rules behind these findings say, each once. */
+export function constraintNote(items: readonly ConstraintFinding[]): string {
   // The note explains the rule, and the rules differ. One note for the channel described the
   // only constraint it had, and would misdescribe every one added beside it. An entry carrying two
   // kinds — `redirects` routing one path away and sending another back to itself — gets both, in
   // the order its findings come, so neither reads under the other's explanation.
-  const notes = [...new Set(items.map((finding) => CONSTRAINT_NOTES[finding.kind]))];
-  return { note: notes.join("; and "), items };
+  return [...new Set(items.map((finding) => CONSTRAINT_NOTES[finding.kind]))].join("; and ");
+}
+
+function constraintsFor(id: string, constraints: ConstraintReport) {
+  const items = constraints.findings.filter((finding) => finding.entry === id);
+  return items.length === 0 ? undefined : { note: constraintNote(items), items };
 }
 
 /** The release a verdict or an installation names, down to the minor. */
@@ -904,5 +932,7 @@ export function classify(
     restatedConditions: entries.filter((entry) => entry.restatesUsed === true).length,
     ...datedVerdicts(catalog, context),
     preset,
+    suppressedEntries: 0,
+    unusedSuppressions: [],
   };
 }

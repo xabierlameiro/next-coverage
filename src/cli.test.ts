@@ -145,6 +145,24 @@ describe("when no surface could be derived", () => {
   });
 });
 
+describe("when next-coverage.json cannot be used", () => {
+  it("should name the file and the problem on stderr and exit as a wrong invocation", () => {
+    const root = mkdtempSync(join(tmpdir(), "next-coverage-dismissals-"));
+    writeFileSync(join(root, "package.json"), JSON.stringify({ dependencies: { next: "16.3.0" } }));
+    mkdirSync(join(root, "app"));
+    writeFileSync(join(root, "app", "page.tsx"), "export default function P() {}\n");
+    writeFileSync(
+      join(root, "next-coverage.json"),
+      '{ "suppress": [{ "entry": "functions/io" }] }',
+    );
+    const { status, stdout, stderr } = run(root, "--json");
+    expect(status).toBe(EXIT.usage);
+    expect(stdout).toBe("");
+    expect(stderr).toContain("next-coverage.json");
+    expect(stderr).toContain("suppress[0] gives no 'reason'");
+  });
+});
+
 describe("when the directory is a workspace root", () => {
   it("should name the member apps on stderr and exit non-zero, with stdout empty", () => {
     const root = mkdtempSync(join(tmpdir(), "next-coverage-mono-"));

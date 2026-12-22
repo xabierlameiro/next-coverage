@@ -37,7 +37,7 @@ function run(args: readonly string[]): ExitStatus {
 
   if (analysis.kind === "stopped") {
     process.stderr.write(renderStop(analysis.reason, false));
-    return EXIT.nothingToAnalyse;
+    return analysis.reason.kind === "invalid-suppressions" ? EXIT.usage : EXIT.nothingToAnalyse;
   }
 
   const options = {

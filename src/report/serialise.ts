@@ -225,6 +225,15 @@ export type SerialisedEntry = {
   readonly directivesWithoutReason?: readonly SerialisedDirectiveWithoutReason[];
   /** Documented rules this entry's API states that the project contradicts. The bucket does not move. */
   readonly constraints?: { readonly note: string; readonly items: readonly SerialisedConstraint[] };
+  /**
+   * The dismissals in the project's `next-coverage.json` that hid something of this entry. `hides`
+   * names the fields each one emptied or shortened, or `would-apply` for the suggestion itself.
+   */
+  readonly suppressed?: readonly {
+    readonly reason: string;
+    readonly files?: readonly string[];
+    readonly hides: readonly string[];
+  }[];
 };
 
 /** Every count the report's summary states, so a consumer does not reconstruct the summary. */
@@ -322,6 +331,14 @@ export type SerialisedTotals = {
     readonly name: string;
     readonly declared: string;
     readonly references: number;
+  }[];
+  /** Entries a dismissal hid something of. Every other figure counts what is left. */
+  readonly suppressedEntries: number;
+  /** Dismissals that hid nothing. Always present, so an empty list says each one is in use. */
+  readonly unusedSuppressions: readonly {
+    readonly entry: string;
+    readonly files?: readonly string[];
+    readonly why: string;
   }[];
 };
 
@@ -700,6 +717,15 @@ function serialiseEntry(entry: ClassifiedEntry): SerialisedEntry {
             items: entry.constraints.items.map(serialiseConstraint),
           },
         }),
+    ...(entry.suppressed === undefined
+      ? {}
+      : {
+          suppressed: entry.suppressed.map((rule) => ({
+            reason: rule.reason,
+            ...(rule.files === undefined ? {} : { files: rule.files }),
+            hides: rule.hides,
+          })),
+        }),
   };
 }
 
@@ -749,6 +775,12 @@ function serialiseTotals(result: CoverageResult): SerialisedTotals {
       name: missing.name,
       declared: missing.declared,
       references: missing.references,
+    })),
+    suppressedEntries: result.suppressedEntries,
+    unusedSuppressions: result.unusedSuppressions.map((rule) => ({
+      entry: rule.entry,
+      ...(rule.files === undefined ? {} : { files: rule.files }),
+      why: rule.why,
     })),
   };
 }

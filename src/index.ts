@@ -33,8 +33,10 @@ import { discoverProject } from "./collect/project.js";
 import { buildRouteTree } from "./collect/routes.js";
 import type { SourceIndex } from "./collect/sources.js";
 import { scanSources } from "./collect/sources.js";
+import { readSuppressions } from "./collect/suppressions.js";
 import { buildWeights, contrastWeights } from "./collect/weight.js";
 import { type CoverageResult, classify } from "./report/classify.js";
+import { applySuppressions } from "./report/suppress.js";
 import { DEFAULT_PAGE_EXTENSIONS, resolved, type StopReason, unresolved } from "./types.js";
 
 export type { Preset } from "./catalog/types.js";
@@ -92,6 +94,13 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
   if (discovery.kind === "stopped") return { kind: "stopped", reason: discovery.reason };
 
   const { project } = discovery;
+  // Before the scan, so a file that cannot be read is said at once rather than seconds later.
+  const suppressions = readSuppressions(project.root);
+  if (suppressions.kind === "invalid") {
+    const { file, problem } = suppressions;
+    return { kind: "stopped", reason: { kind: "invalid-suppressions", file, problem } };
+  }
+
   const isFlagEnabled = (flag: string): boolean => {
     const value = readFlag(project.config, flag);
     return value.status === "resolved" && value.value === true;
@@ -275,21 +284,26 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
   );
 
   const preset = options.preset ?? "default";
+  const classified = classify(
+    catalog,
+    context,
+    preset,
+    buildLedger(sources, tree, project),
+    // The directive examination is observed rather than proven, so the preset decides whether it
+    // runs at all: a channel withheld by not running cannot report a file it never looked at.
+    buildBoundary(sources, graph, { examineDirectives: preset === "strict" }),
+    constraints,
+    contrast,
+    weights,
+    weightContrast,
+  );
   const base = {
     kind: "ok",
-    result: classify(
+    result: applySuppressions(classified, suppressions.rules, {
+      root: project.root,
       catalog,
-      context,
-      preset,
-      buildLedger(sources, tree, project),
-      // The directive examination is observed rather than proven, so the preset decides whether it
-      // runs at all: a channel withheld by not running cannot report a file it never looked at.
-      buildBoundary(sources, graph, { examineDirectives: preset === "strict" }),
-      constraints,
-      contrast,
-      weights,
-      weightContrast,
-    ),
+      hasBuild: build.kind === "read",
+    }),
     projectRoot: project.root,
     version,
   } as const;

@@ -3,6 +3,7 @@ import { readFlag } from "../collect/config.js";
 import { placementOf, rootEntryFiles } from "../collect/conventions.js";
 import type { SurfaceEntry } from "../collect/docs.js";
 import { reachedFromAny, reaching } from "../collect/graph.js";
+import { CACHE_MODULE } from "../collect/ledger.js";
 import { prerenderedBySegment } from "../collect/output.js";
 import type { RouteNode } from "../collect/routes.js";
 import { dynamicPagesWithoutStaticParams as selectUnprerenderedDynamicPages } from "../collect/routes.js";
@@ -126,11 +127,16 @@ function evidenceOf(files: readonly SourceFileRecord[], note: string, gain: stri
       );
 }
 
-/** A cache scope that never calls the given symbol, provable from the file alone. */
+/**
+ * A cache scope that never calls the given symbol, provable from the file alone. Read under every
+ * module that exports it: the sentence is about what the scope does, not about the path it imports.
+ */
 function cachedWithout(symbol: string, note: string, gain: string): SuggestionPredicate {
   return (context: PredicateContext): Suggestion =>
     evidenceOf(
-      cachedFiles(context).filter((file) => !mayTake(file, "next/cache", symbol)),
+      cachedFiles(context).filter(
+        (file) => !CACHE_MODULE.some((module) => mayTake(file, module, symbol)),
+      ),
       note,
       gain,
     );

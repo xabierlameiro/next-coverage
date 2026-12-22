@@ -128,10 +128,6 @@ used functions/cacheTag (1)
     features/category/components/Categories.tsx
     features/category/components/CategoryFilters.tsx
     features/category/components/FeaturedCategories.tsx
-    features/product/components/FeaturedProducts.tsx
-    features/product/components/Hero.tsx
-    features/product/components/Product.tsx
-    features/product/components/ProductDetails.tsx
     features/product/components/Reviews.tsx
 not-evaluated functions/catchError
 not-evaluated functions/connection

@@ -6,6 +6,19 @@ entry from the Conventional Commits merged to `main`. The project follows
 the JSON contract. `schemaVersion` in the JSON output moves whenever its shape does, and the entry
 says so.
 
+## [0.5.0](https://github.com/xabierlameiro/next-coverage/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* suppress dismissed findings per entry or per file ([#91](https://github.com/xabierlameiro/next-coverage/issues/91)) ([6460a12](https://github.com/xabierlameiro/next-coverage/commit/6460a1262c224d6ac8a19e926ccfec3c0fef9b1e))
+
+
+### Bug Fixes
+
+* **catalog:** read cache functions imported from the inner path ([#95](https://github.com/xabierlameiro/next-coverage/issues/95)) ([6e757b5](https://github.com/xabierlameiro/next-coverage/commit/6e757b59ba7fd30cd3ecfaf6c19a35e1aecb4385))
+* point the npm homepage to the project page ([#96](https://github.com/xabierlameiro/next-coverage/issues/96)) ([542215f](https://github.com/xabierlameiro/next-coverage/commit/542215f7575cb449b1f0aaf531435c8497a67238))
+
 ## [0.4.0](https://github.com/xabierlameiro/next-coverage/compare/v0.3.0...v0.4.0) (2026-12-17)
 
 

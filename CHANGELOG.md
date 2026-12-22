@@ -6,6 +6,18 @@ entry from the Conventional Commits merged to `main`. The project follows
 the JSON contract. `schemaVersion` in the JSON output moves whenever its shape does, and the entry
 says so.
 
+## [0.6.0](https://github.com/xabierlameiro/next-coverage/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+
+### Features
+
+* write findings as SARIF and GitHub annotations ([#97](https://github.com/xabierlameiro/next-coverage/issues/97)) ([65b4bce](https://github.com/xabierlameiro/next-coverage/commit/65b4bce144d963f6305b2fda6118ead8ac4817f4))
+
+
+### Bug Fixes
+
+* resolve manifest icons by the URL Next.js serves ([#100](https://github.com/xabierlameiro/next-coverage/issues/100)) ([e9a42c2](https://github.com/xabierlameiro/next-coverage/commit/e9a42c2ed07121a5765811b21d94044c60251cac))
+
 ## [0.5.0](https://github.com/xabierlameiro/next-coverage/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 

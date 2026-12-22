@@ -3,12 +3,13 @@ import {
   mkdirSync,
   mkdtempSync,
   realpathSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { WORKSPACE_FIXTURE } from "../../test-support/corpus.js";
 import {
   excludedFromProgram,
@@ -1312,6 +1313,14 @@ describe("the manifest an absent import from a linked package answers to", () =>
 describe("the vendored workspace fixture", () => {
   const ROOT = WORKSPACE_FIXTURE;
   const app = join(ROOT, "apps", "panel");
+
+  // The link a package manager would write. Created here so no `node_modules` is committed.
+  beforeAll(() => {
+    const scope = join(app, "node_modules", "@vendored");
+    mkdirSync(scope, { recursive: true });
+    rmSync(join(scope, "datos"), { force: true });
+    symlinkSync(join(ROOT, "packages", "datos"), join(scope, "datos"), "dir");
+  });
 
   /**
    * The shape the survey found: a request API called from a linked package and from nowhere else.

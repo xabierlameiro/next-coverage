@@ -102,6 +102,55 @@ describe("a manifest naming an icon nothing provides", () => {
     expect(verdict?.note).not.toContain("/logo-192.png");
   });
 
+  /** Each URL and its answer were read off `next build && next start` on Next.js 16.5.3. */
+  describe("against the URLs Next.js serves", () => {
+    const code = "export default function Icon() { return null; }";
+    const several = `export function generateImageMetadata() { return []; }\n${code}`;
+    const files = {
+      "app/apple-icon.tsx": code,
+      "app/icon.tsx": code,
+      "app/icon1.tsx": code,
+      "app/icon2.tsx": several,
+      "app/icon3.png": "png",
+      "app/logo.png": "png",
+      "app/blog/icon.tsx": code,
+      "app/shop/[slug]/icon.tsx": code,
+      "app/(marketing)/icon4.png": "png",
+      "app/(marketing)/apple-icon.tsx": code,
+      "public/p.png": "png",
+    };
+    const reported = (source: string): boolean | undefined =>
+      verdictOn(project({ ...files, "app/manifest.ts": manifestNaming(source) }))?.matched;
+
+    it.each([
+      "/apple-icon",
+      "/icon",
+      "/icon1",
+      "/icon2/s",
+      "/icon3.png",
+      "/icon3.png?v=2",
+      "/p.png?v=2",
+      "/blog/icon",
+      "/shop/shoes/icon",
+      "/icon4-yj9kwd.png",
+      "/apple-icon-yj9kvg",
+    ])("should say nothing about %s", (source) => {
+      expect(reported(source)).toBe(false);
+    });
+
+    it.each([
+      "/gone.png",
+      "/logo.png",
+      "/icon.tsx",
+      "/icon2",
+      "/icon3",
+      "/icon4.png",
+      "/other/icon",
+    ])("should report %s", (source) => {
+      expect(reported(source)).toBe(true);
+    });
+  });
+
   it("should cite the manifest as evidence, and name the sources in the note", () => {
     // The file is where a reader looks; the source is what they go and find.
     const verdict = verdictOn(project({ "app/manifest.ts": manifestNaming("/logo-512.png") }));

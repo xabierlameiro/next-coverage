@@ -52,6 +52,8 @@ export type StopReason =
       readonly kind: "apps-below";
       readonly from: string;
       readonly apps: readonly { readonly directory: string; readonly declares?: string }[];
-    };
+    }
+  /** The project's own file of dismissed findings is there and cannot be read as one. */
+  | { readonly kind: "invalid-suppressions"; readonly file: string; readonly problem: string };
 
 export const DEFAULT_PAGE_EXTENSIONS: readonly string[] = ["js", "jsx", "ts", "tsx", "mjs"];

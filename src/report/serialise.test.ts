@@ -74,6 +74,8 @@ const BASE_RESULT: CoverageResult = {
   constraintsContradicted: 8,
   constraintsWithoutEntry: 0,
   constraintsUnread: [],
+  suppressedEntries: 0,
+  unusedSuppressions: [],
   removedOptions: [],
   contrast: EMPTY_CONTRAST,
   needingBuild: 0,

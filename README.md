@@ -138,6 +138,36 @@ It keeps the *would-apply* bucket whole and every finding hanging off a used ent
 inventory, and says how many entries it did not print. The wording of a finding is identical in
 both renderings.
 
+## Suppressing a finding
+
+A finding you have looked at and dismissed goes in `next-coverage.json`, at the root of the app:
+
+```json
+{
+  "suppress": [
+    { "entry": "components/image", "reason": "every image is a data URL" },
+    {
+      "entry": "functions/cacheTag",
+      "files": ["lib/feed.ts", "app/legacy/"],
+      "reason": "refreshed by the CMS through its own webhook"
+    }
+  ]
+}
+```
+
+`entry` is the id the JSON output prints. Without `files` the rule covers everything reported on that
+entry, findings that appear later included. With `files` it covers those paths only, relative to the
+app; one ending in `/` is a directory. A finding that cites an import chain is covered by any file of it.
+`reason` is required.
+
+A dismissed suggestion moves to *not applicable*, and the counts describe what is left. The report
+names each entry a rule touched, what it hid and why, and each rule that hid nothing, so a stale one
+does not linger. A rule on a condition only `--strict` runs is not called stale without it.
+
+A file that cannot be used, because it is not valid JSON or a rule has an unknown key or no reason,
+stops the run with exit status `1`. Findings that belong to no entry cannot be suppressed: the build
+contrast, and the options an upgrade guide lists as removed.
+
 ## Using it from a script
 
 ```bash
@@ -153,7 +183,7 @@ sit inside it, the message names them and the version each declares.
 | exit | meaning |
 | --- | --- |
 | `0` | the project was analysed, whatever the report found |
-| `1` | the invocation was wrong: an unrecognised flag, or more than one directory |
+| `1` | the invocation was wrong: an unrecognised flag, more than one directory, or a `next-coverage.json` that cannot be used |
 | `2` | there was nothing to analyse: no Next.js project, or no App Router |
 | `3` | an internal error |
 | `4` | no installed Next.js to derive a surface from |
@@ -199,7 +229,9 @@ a suggestion and nothing else. `reasons` appears when two or more conditions com
 suggestion, each with its own `note`, `gain` and `evidence`. `docs` is on every entry: the page it
 was derived from, as the path the installed package ships and as the public URL. The channels that
 hang off an entry are fields of it, each absent when empty: `silence`, `skippedForFlag`,
-`needsBuild`, `alsoWouldApply`, `unmatched`, `leaks` and `constraints`.
+`needsBuild`, `alsoWouldApply`, `unmatched`, `leaks`, `constraints` and `suppressed`.
+`totals.suppressedEntries` counts the entries a rule touched, and `totals.unusedSuppressions` lists the
+rules that hid nothing.
 
 What the run did not read is named, as paths relative to the project, in lists that are always
 present and empty when nothing was left out:
@@ -251,13 +283,12 @@ does, and the [changelog](CHANGELOG.md) says so.
 ## Roadmap
 
 Shipped: the inventory, pair rules across files, the module graph and the client boundary, the
-documented constraints, and the rendering-mode half of the build contrast.
+documented constraints, suppressing a finding, and the rendering-mode half of the build contrast.
 
 Next:
 
 - **Conditions that fire on real code.** Widen what the *would apply* bucket can argue on projects
   people actually run, measured against public projects rather than fixtures built to trigger them.
-- **Suppressing a finding** you have looked at and dismissed, per file or per entry.
 - **Output for CI**: SARIF and GitHub annotations beside the JSON.
 - **Whole workspaces** in one run.
 - **The rest of the build contrast**, where a build records enough to compare against.

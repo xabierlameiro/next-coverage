@@ -17,7 +17,7 @@ file was never opened and the entry read as unused, which is the defect
 against the reading it exists to rule out.
 
 **A `node_modules` symlink into the linked package.** `apps/panel/node_modules/@vendored/datos`
-points at `packages/datos`, the way a package manager writes it. Without it the resolver never meets
+points at `packages/datos`, the way a package manager writes it. The test creates it. Without it the resolver never meets
 the shape that made every external test answer yes about this project's own code.
 
 **A sibling app the analysed one does not depend on.** `apps/informes` declares `next` and calls
@@ -27,7 +27,7 @@ the shape that made every external test answer yes about this project's own code
 ## What it shares with the other five
 
 It is vendored, committed, and runs on a fresh clone. It is read and never built or run — the
-symlink is committed, not installed. It is excluded from this repo's `tsconfig.json` and
+symlink is created by the test, not installed. It is excluded from this repo's `tsconfig.json` and
 `biome.json`. Every file names in a comment what it is there for.
 
 Its members vendor no `next`, so no surface is derived for them and this fixture proves the scan

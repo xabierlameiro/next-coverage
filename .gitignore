@@ -1,6 +1,4 @@
 node_modules/
-# The vendored monorepo commits the link a package manager would write; see its README.
-!test-support/workspace-app/apps/panel/node_modules/
 dist/
 coverage/
 *.log

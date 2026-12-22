@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
-import type { ConventionName } from "../collect/conventions.js";
-import { pageUrls } from "../collect/routes.js";
+import { dirname, join, parse, relative, sep } from "node:path";
+import { type ConventionName, isStaticMetadataFile } from "../collect/conventions.js";
+import { pageUrls, routeMatcher } from "../collect/routes.js";
 import { productionFiles } from "../collect/sources.js";
 import type { PredicateContext, PredicateSet, Suggestion, Verdict } from "./types.js";
 import { match, NO_MATCH, suggest } from "./types.js";
@@ -13,22 +13,62 @@ function metadataFiles(context: PredicateContext, name: ConventionName): string[
     .map((convention) => convention.file);
 }
 
+/** The conventions that serve an image, each on a URL a manifest can name. */
+const IMAGE_CONVENTIONS = ["icon", "apple-icon", "opengraph-image", "twitter-image"] as const;
+
 /**
- * Icon sources a manifest names that nothing on disk provides.
+ * Whether an image convention answers on a URL path.
  *
- * Resolution goes through `public/` as well as the app directory, and that is the half a first
+ * The URL is not the file name. Code serves its image without an extension, `icon.tsx` on `/icon`,
+ * and a file that is the image keeps it. Under a route group or a slot Next.js appends a hash of
+ * the directory, `/icon-1a2b3c.png`, and the plain name answers 404. With `generateImageMetadata`
+ * each image answers on an id below the URL, which can be computed, so any id is accepted.
+ */
+function servedByImageConvention(context: PredicateContext, path: string): boolean {
+  const segments = path.split("/").slice(1);
+  return context.tree.nodes.some((node) => {
+    const hashed = relative(context.project.appDirectory.path, node.directory)
+      .split(sep)
+      .some((segment) => /^(\(.*\)|@.*)$/.test(segment));
+    return node.conventions.some(({ name, file, skippedForFlag }) => {
+      const convention = IMAGE_CONVENTIONS.find((each) => each === name);
+      if (convention === undefined || skippedForFlag !== undefined) return false;
+
+      const isStatic = isStaticMetadataFile(convention, file);
+      const names = context.sources.byPath.get(file)?.exportedNames ?? [];
+      const depth = !isStatic && names.includes("generateImageMetadata") ? 2 : 1;
+      if (!routeMatcher(node.urlPath).test(`/${segments.slice(0, -depth).join("/")}`)) return false;
+
+      const { name: base, ext } = parse(file);
+      const extension = isStatic ? ext : "";
+      const image = segments.at(-depth) ?? "";
+      if (!hashed) return image === `${base}${extension}`;
+      return (
+        image.startsWith(`${base}-`) &&
+        image.endsWith(extension) &&
+        /^[0-9a-z]+$/.test(image.slice(base.length + 1, image.length - extension.length))
+      );
+    });
+  });
+}
+
+/**
+ * Icon sources a manifest names that nothing in the project serves.
+ *
+ * Resolution goes through `public/` as well as the conventions, and that is the half a first
  * attempt at this condition got wrong: a manifest's `src` is a URL, and one served from `public/`
  * is provided without any convention being involved. Checking the conventions alone reported the
  * one fixture with a manifest, which was correct.
  *
- * An absolute URL is skipped. Another host serves it, and nothing here can confirm or deny that.
+ * Any other image in the app directory is not served: `app/logo.png` answers 404. An absolute URL
+ * is skipped. Another host serves it, and nothing here can confirm or deny that.
  */
 function iconSourcesNothingProvides(context: PredicateContext): string[] {
   const manifests = metadataFiles(context, "manifest");
   if (manifests.length === 0) return [];
 
-  const appDirectory = context.project.appDirectory.path;
   const publicDirectory = join(context.project.root, "public");
+  const favicon = join(context.project.appDirectory.path, "favicon.ico");
   const missing = new Set<string>();
 
   for (const manifest of manifests) {
@@ -36,10 +76,13 @@ function iconSourcesNothingProvides(context: PredicateContext): string[] {
     if (record === undefined) continue;
     for (const source of record.srcValues) {
       if (!source.startsWith("/")) continue;
-      const relative = source.slice(1);
-      if (relative === "") continue;
+      // A query or a fragment does not choose the file.
+      const path = source.replace(/[?#].*$/, "");
+      if (path === "/" || path === "") continue;
       const served =
-        existsSync(join(publicDirectory, relative)) || existsSync(join(appDirectory, relative));
+        existsSync(join(publicDirectory, path)) ||
+        (path === "/favicon.ico" && existsSync(favicon)) ||
+        servedByImageConvention(context, path);
       if (!served) missing.add(source);
     }
   }

@@ -61,6 +61,11 @@ const STATIC_METADATA_EXTENSIONS: Readonly<Record<MetadataConvention, readonly s
   "twitter-image": ["jpg", "jpeg", "png", "gif"],
 };
 
+/** Whether a metadata file is the asset itself, rather than code that generates it. */
+export function isStaticMetadataFile(name: MetadataConvention, file: string): boolean {
+  return STATIC_METADATA_EXTENSIONS[name].includes(file.slice(file.lastIndexOf(".") + 1));
+}
+
 /** The image conventions take one digit after the name, so a segment can hold `icon1` and `icon2`. */
 const NUMBERED_CONVENTIONS: readonly string[] = [
   "icon",

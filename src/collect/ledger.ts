@@ -19,13 +19,14 @@ import { callsResolvedTo } from "./sources.js";
  * Asking for a name under a module that does not export it finds nothing, so the extra paths
  * cost no precision: `revalidateTag` is not exported by the cache-tag module and is not found there.
  *
- * The functions catalog deliberately does NOT follow suit, and the asymmetry is the point. It
- * answers whether a project adopted the documented surface, and an inner path is not that surface,
- * so a file reaching past `next/cache` has not adopted it. This ledger answers a question of fact
- * — does anything in the project tag this — and a tag written through the inner path is tagged all
- * the same. Two questions, two readings.
+ * The functions catalog deliberately does NOT follow suit when it decides whether an API is in
+ * use, and the asymmetry is the point. That is whether a project adopted the documented surface,
+ * and an inner path is not that surface, so a file reaching past `next/cache` has not adopted it.
+ * This ledger answers a question of fact — does anything in the project tag this — and a tag
+ * written through the inner path is tagged all the same. The catalog's sentence about a cache scope
+ * that sets no lifetime or carries no tag is a question of fact too, and reads these paths.
  */
-const CACHE_MODULE = [
+export const CACHE_MODULE = [
   "next/cache",
   "next/dist/server/use-cache/cache-tag",
   "next/dist/server/use-cache/cache-life",

@@ -474,6 +474,21 @@ describe("single-file would-apply conditions", () => {
     expect(verdict?.matched).toBe(true);
   });
 
+  it.each([
+    ["cacheTag", "next/dist/server/use-cache/cache-tag"],
+    ["cacheLife", "next/dist/server/use-cache/cache-life"],
+  ])("should stay silent when the cache scope takes %s from the inner path", (symbol, module) => {
+    const context = project({
+      "app/a.ts": `'use cache'\nimport { ${symbol} } from '${module}'\n${symbol}('hours')\n`,
+      "app/b.ts": "'use cache'\nexport const x = 1\n",
+    });
+    const verdict = predicateFor(`functions/${symbol}`).wouldApply?.(
+      context,
+      surface(`functions/${symbol}`, symbol),
+    );
+    expect(verdict?.evidence).toEqual([expect.stringContaining("b.ts")]);
+  });
+
   it("should flag a server action file importing no invalidation function", () => {
     const context = project({
       "app/actions.ts": "'use server'\nexport async function save() {}\n",

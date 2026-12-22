@@ -1,4 +1,4 @@
-import { sep } from "node:path";
+import { isAbsolute, relative } from "node:path";
 import { DERIVED_OPTION_REASON } from "../catalog/config.js";
 import type {
   Catalog,
@@ -352,15 +352,13 @@ function argued(id: string, predicate: string, verdict: Suggestion): Suggestion 
 }
 
 /**
- * The root arrives as the caller typed it, and `next-coverage ./project/` is as ordinary an
- * invocation as `next-coverage ./project`. Slicing `root.length + 1` off the path assumed the
- * root never ends in a separator; when it does, the extra character comes out of the name, and
- * every path in the report loses its first letter — `proxy.ts` reads as `roxy.ts`. The separator
- * is trimmed before the comparison so both spellings of the same directory answer alike.
+ * A path as the project names it. The root arrives as the caller typed it, with or without a closing
+ * separator, and `relative` answers alike for both. A file of a linked workspace package is reached
+ * through `../`, so no report carries the directories of the machine it ran on. What is not
+ * absolute was made relative by whoever read it: an import chain cited as one line, among others.
  */
 function relativeTo(root: string, path: string): string {
-  const base = root.length > 1 && root.endsWith(sep) ? root.slice(0, -sep.length) : root;
-  return path.startsWith(base) ? path.slice(base.length + 1) || "." : path;
+  return isAbsolute(path) ? relative(root, path) || "." : path;
 }
 
 /** Where a link the route walk did not follow is, and where it led. */
@@ -737,7 +735,25 @@ export function classify(
                         serves: relativeTo(root, route.serves),
                       })),
                     }
-                  : { ...finding, source: relativeTo(root, finding.source) },
+                  : finding.kind === "unprefixed-asset"
+                    ? {
+                        ...finding,
+                        source: relativeTo(root, finding.source),
+                        assets: finding.assets.map((asset) => ({
+                          ...asset,
+                          file: relativeTo(root, asset.file),
+                        })),
+                      }
+                    : finding.kind === "segment-config-removed"
+                      ? {
+                          ...finding,
+                          source: relativeTo(root, finding.source),
+                          segments: finding.segments.map((segment) => ({
+                            ...segment,
+                            file: relativeTo(root, segment.file),
+                          })),
+                        }
+                      : { ...finding, source: relativeTo(root, finding.source) },
             ),
           };
     const base = {

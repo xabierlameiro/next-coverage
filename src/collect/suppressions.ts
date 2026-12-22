@@ -88,16 +88,16 @@ export function readSuppressions(root: string): SuppressionReading {
 }
 
 /** What joins the files of an import chain cited as one line of evidence. */
-const CHAIN = " → ";
+export const IMPORT_CHAIN = " → ";
 
 /**
  * Whether a rule covers a file, or an import chain cited as one: any file of it is enough, because
- * which end the finding is about depends on the condition. Both sides are resolved against the root, because the report spells
- * a file of a linked workspace package absolutely and the rule reaches it through `../`.
+ * which end the finding is about depends on the condition. Both sides are
+ * resolved against the root, so a path is the same however either spells it.
  */
 export function covers(rule: Suppression, file: string, root: string): boolean {
   if (rule.files === undefined) return true;
-  const paths = file.split(CHAIN).map((path) => resolve(root, path));
+  const paths = file.split(IMPORT_CHAIN).map((path) => resolve(root, path));
   return rule.files.some((written) => {
     const target = resolve(root, written);
     const inside = written.endsWith("/");

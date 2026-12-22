@@ -7,6 +7,7 @@ import { REFUSED_WHEN_THE_RULE_CHANGED } from "../catalog/reopened.js";
 import type { PredicateContext, PredicateSet } from "../catalog/types.js";
 import { match, NO_MATCH, suggest } from "../catalog/types.js";
 import { readNextConfig } from "../collect/config.js";
+import { EMPTY_CONSTRAINTS } from "../collect/constraints.js";
 import type { SurfaceDerivation, SurfaceEntry } from "../collect/docs.js";
 import { buildGraph } from "../collect/graph.js";
 import type { Ledger } from "../collect/ledger.js";
@@ -196,6 +197,55 @@ describe("evidence contract", () => {
       project: { ...context.project, root: `${ROOT}/` },
     } satisfies PredicateContext;
     expect(classify(catalog, trailing).entries[0]?.evidence).toEqual(["proxy.ts"]);
+  });
+
+  /** `/project-ui` starts with `/project` and is not inside it. */
+  it("should reach a file outside the project through its parent, never absolutely", () => {
+    const outside = [`${ROOT}-ui/a.ts`, `${ROOT}/app/a.tsx`];
+    const result = classifyOne({
+      id: "file-conventions/page",
+      cost: "FS",
+      noSuggestion: SILENT,
+      detectUsed: () => match(outside),
+    });
+    expect(result.entries[0]?.evidence).toEqual([
+      `../${ROOT.slice(ROOT.lastIndexOf("/") + 1)}-ui/a.ts`,
+      "app/a.tsx",
+    ]);
+  });
+
+  it("should relativise the files a constraint lists, not only the one it is read from", () => {
+    const id = "config/next-config-js/basePath";
+    const catalog = buildCatalog(surfaceOf([id]), [
+      { id, cost: "FS", noSuggestion: SILENT, detectUsed: () => match([`${ROOT}/next.config.ts`]) },
+    ]);
+    const source = `${ROOT}/next.config.ts`;
+    const file = `${ROOT}/app/page.tsx`;
+    const result = classify(catalog, contextWith(), "default", EMPTY_LEDGER, undefined, {
+      ...EMPTY_CONSTRAINTS,
+      findings: [
+        {
+          kind: "unprefixed-asset",
+          entry: id,
+          option: "basePath",
+          prefix: "/docs",
+          assets: [{ file, value: "/a.png" }],
+          source,
+        },
+        {
+          kind: "segment-config-removed",
+          entry: id,
+          option: "cacheComponents",
+          segments: [{ file, exported: "dynamic" }],
+          consequence: "the build stops",
+          source,
+        },
+      ],
+    });
+    expect(result.entries[0]?.constraints?.items).toMatchObject([
+      { source: "next.config.ts", assets: [{ file: "app/page.tsx" }] },
+      { source: "next.config.ts", segments: [{ file: "app/page.tsx" }] },
+    ]);
   });
 });
 

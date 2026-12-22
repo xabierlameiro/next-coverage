@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 import { EXIT, type ExitStatus, parseArgs, renderHelp, statusFor } from "./cli-args.js";
+import { repositoryRootOf } from "./collect/repository.js";
 import { analyse } from "./index.js";
+import { renderAnnotations } from "./report/annotations.js";
 import { renderFindings, renderReport, renderStop } from "./report/render.js";
+import { serialiseSarif } from "./report/sarif.js";
 import { serialiseReport } from "./report/serialise.js";
 
 /** Inlined at build time from the manifest. Falls back for a run straight from source. */
@@ -29,7 +32,9 @@ function run(args: readonly string[]): ExitStatus {
   }
 
   // Colour is a courtesy for humans; piped output stays plain, and JSON never carries it.
-  const colour = invocation.json ? false : process.stdout.isTTY === true;
+  const { output } = invocation;
+  const colour =
+    output === "report" || output === "findings" ? process.stdout.isTTY === true : false;
   const analysis = analyse(
     invocation.target,
     invocation.preset === "strict" ? { preset: "strict" } : {},
@@ -56,12 +61,29 @@ function run(args: readonly string[]): ExitStatus {
   // everything. The rendering does not decide it: it is a fact about the run, not about the flag.
   const status = analysis.surfaceUnavailable === undefined ? EXIT.ok : EXIT.surfaceUnavailable;
 
-  if (invocation.json) {
+  if (output === "sarif" || output === "github") {
+    const run = {
+      toolVersion: VERSION,
+      projectRoot: analysis.projectRoot,
+      repositoryRoot: repositoryRootOf(analysis.projectRoot),
+      ...(analysis.surfaceUnavailable === undefined
+        ? {}
+        : { surfaceUnavailable: analysis.surfaceUnavailable }),
+    };
+    process.stdout.write(
+      output === "sarif"
+        ? `${JSON.stringify(serialiseSarif(analysis.result, run), null, 2)}\n`
+        : renderAnnotations(analysis.result, run),
+    );
+    return status;
+  }
+
+  if (output === "json") {
     process.stdout.write(`${JSON.stringify(serialiseReport(analysis.result, options), null, 2)}\n`);
     return status;
   }
 
-  const render = invocation.findings ? renderFindings : renderReport;
+  const render = output === "findings" ? renderFindings : renderReport;
   process.stdout.write(render(analysis.result, options));
   return status;
 }

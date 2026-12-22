@@ -42,18 +42,28 @@ const FLAGS: readonly { readonly flag: string; readonly what: string }[] = [
   { flag: "--strict", what: "include the heuristics the default preset holds back" },
   { flag: "--findings", what: "render only what the run found, not the inventory" },
   { flag: "--json", what: "write the result as JSON, and nothing else, to stdout" },
+  { flag: "--sarif", what: "write the findings as SARIF, for GitHub code scanning" },
+  { flag: "--github", what: "write the findings as GitHub Actions annotations" },
   { flag: "--help", what: "show this and exit" },
   { flag: "--version", what: "print the version of this tool and exit" },
 ];
+
+/** What stdout carries. `report` is the full text; every other one is asked for by its flag. */
+export type Output = "report" | "findings" | "json" | "sarif" | "github";
+
+const OUTPUT_FLAGS: Readonly<Record<string, Output>> = {
+  "--findings": "findings",
+  "--json": "json",
+  "--sarif": "sarif",
+  "--github": "github",
+};
 
 export type Invocation =
   | {
       readonly kind: "analyse";
       readonly target: string;
       readonly preset: Preset;
-      readonly json: true | false;
-      /** Render only what the run found, leaving out the inventory it found it in. */
-      readonly findings: true | false;
+      readonly output: Output;
     }
   | { readonly kind: "help" }
   | { readonly kind: "version" }
@@ -71,16 +81,21 @@ export type Invocation =
 export function parseArgs(args: readonly string[], cwd: string): Invocation {
   let target: string | undefined;
   let strict = false;
-  let json = false;
-  let findings = false;
+  let chosen: string | undefined;
+  let conflict: readonly [string, string] | undefined;
   let help = false;
   let version = false;
 
   for (const arg of args) {
     if (arg.startsWith("-")) {
+      if (Object.hasOwn(OUTPUT_FLAGS, arg)) {
+        // Refused rather than ranked: stdout carries one of them, and honouring either silently
+        // is a wrong invocation that returns a confident result.
+        conflict ??= chosen !== undefined && chosen !== arg ? [chosen, arg] : undefined;
+        chosen = arg;
+        continue;
+      }
       if (arg === "--strict") strict = true;
-      else if (arg === "--json") json = true;
-      else if (arg === "--findings") findings = true;
       else if (arg === "--help") help = true;
       else if (arg === "--version") version = true;
       else return { kind: "usage-error", message: `unknown option ${arg}` };
@@ -100,14 +115,10 @@ export function parseArgs(args: readonly string[], cwd: string): Invocation {
   if (help) return { kind: "help" };
   if (version) return { kind: "version" };
 
-  // The only pair of flags that has to be settled rather than accumulated. The JSON already carries
-  // every channel the findings view reads, so asking for both is asking for a machine-readable
-  // report and a shortened human one at once — and honouring either one silently is the failure this
-  // parser was rewritten to stop making: a wrong invocation that returns a confident result.
-  if (findings && json) {
+  if (conflict !== undefined) {
     return {
       kind: "usage-error",
-      message: "--findings shortens a report for a person and --json writes one for a program",
+      message: `${conflict[0]} and ${conflict[1]} each choose what stdout carries; pass one`,
     };
   }
 
@@ -115,8 +126,7 @@ export function parseArgs(args: readonly string[], cwd: string): Invocation {
     kind: "analyse",
     target: target ?? cwd,
     preset: strict ? "strict" : "default",
-    json,
-    findings,
+    output: (chosen === undefined ? undefined : OUTPUT_FLAGS[chosen]) ?? "report",
   };
 }
 

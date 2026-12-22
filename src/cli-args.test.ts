@@ -9,8 +9,7 @@ describe("parsing the invocation", () => {
       kind: "analyse",
       target: CWD,
       preset: "default",
-      json: false,
-      findings: false,
+      output: "report",
     });
   });
 
@@ -27,8 +26,7 @@ describe("parsing the invocation", () => {
       kind: "analyse",
       target: "app",
       preset: "strict",
-      json: true,
-      findings: false,
+      output: "json",
     });
   });
 });
@@ -60,9 +58,8 @@ describe("refusing what it does not understand", () => {
   });
 
   /**
-   * The only pair of flags that cannot both be honoured. Refused rather than ranked: the JSON
-   * already carries every channel the findings view reads, so which of the two was meant is not
-   * decidable, and answering one of them silently is the same failure as dropping `--jsonn`.
+   * Two outputs cannot both be honoured. Refused rather than ranked: which of the two was meant is
+   * not decidable, and answering one silently is the same failure as dropping `--jsonn`.
    */
   it("should refuse a shortened report and a machine-readable one at once, naming both", () => {
     const parsed = parseArgs(["--findings", "--json"], CWD);
@@ -77,14 +74,26 @@ describe("refusing what it does not understand", () => {
   });
 });
 
+describe("choosing an output for CI", () => {
+  it.each(["sarif", "github"] as const)("should carry --%s through", (output) => {
+    expect(parseArgs([`--${output}`], CWD)).toMatchObject({ kind: "analyse", output });
+    expect(parseArgs([`--${output}`, `--${output}`], CWD)).toMatchObject({ output });
+  });
+
+  it("should refuse any two outputs, and answer --help before refusing", () => {
+    expect(parseArgs(["--sarif", "--github"], CWD).kind).toBe("usage-error");
+    expect(parseArgs(["--json", "--sarif", "--json"], CWD).kind).toBe("usage-error");
+    expect(parseArgs(["--sarif", "--github", "--help"], CWD).kind).toBe("help");
+  });
+});
+
 describe("asking for the findings only", () => {
   it("should carry the flag through to the analysis", () => {
     expect(parseArgs(["--findings"], CWD)).toEqual({
       kind: "analyse",
       target: CWD,
       preset: "default",
-      json: false,
-      findings: true,
+      output: "findings",
     });
   });
 
@@ -93,13 +102,12 @@ describe("asking for the findings only", () => {
       kind: "analyse",
       target: "app",
       preset: "strict",
-      json: false,
-      findings: true,
+      output: "findings",
     });
   });
 
   it("should stay off when it is not asked for", () => {
-    expect(parseArgs(["--strict"], CWD)).toMatchObject({ findings: false });
+    expect(parseArgs(["--strict"], CWD)).toMatchObject({ output: "report" });
   });
 });
 
@@ -118,7 +126,7 @@ describe("describing itself", () => {
 
   it("should list every flag it accepts", () => {
     const help = renderHelp("1.2.3");
-    for (const flag of ["--strict", "--json", "--help", "--version"]) {
+    for (const flag of ["--strict", "--findings", "--json", "--sarif", "--github", "--help"]) {
       expect(help).toContain(flag);
     }
     expect(help).toContain("1.2.3");

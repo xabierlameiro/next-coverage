@@ -118,6 +118,15 @@ describe("when no surface could be derived", () => {
     expect(parsed.entries).toEqual([]);
   });
 
+  it("should return the same status under --sarif and --github", () => {
+    const sarif = run(projectWithoutNext(), "--sarif");
+    expect(sarif.status).toBe(EXIT.surfaceUnavailable);
+    expect(JSON.parse(sarif.stdout)).toMatchObject({ version: "2.1.0", runs: [{ results: [] }] });
+    const github = run(projectWithoutNext(), "--github");
+    expect(github.status).toBe(EXIT.surfaceUnavailable);
+    expect(github.stdout).toMatch(/^::error /);
+  });
+
   it("should return the same status under --findings", () => {
     expect(run(projectWithoutNext(), "--findings").status).toBe(EXIT.surfaceUnavailable);
   });

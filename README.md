@@ -194,6 +194,35 @@ sit inside it, the message names them and the version each declares.
 the report found, read the JSON and decide: on a bucket, a contradicted constraint, a claim the
 build disagreed with, or any count the summary states.
 
+### In GitHub Actions
+
+`--github` writes each finding as an annotation on the file it is about:
+
+```yaml
+- run: npx next-coverage --github
+```
+
+`--sarif` writes a SARIF 2.1.0 log, which code scanning turns into alerts it follows across runs:
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+steps:
+  # checkout and install first: the documentation is read from the installed next
+  - run: npx next-coverage --sarif > next-coverage.sarif
+  - uses: github/codeql-action/upload-sarif@v4
+    with:
+      sarif_file: next-coverage.sarif
+```
+
+What the code contradicts is a warning and a suggestion is a note; nothing is an error. Paths are
+relative to the repository, so an app of a monorepo needs no setting; when uploading more than one,
+give each its own `category`. A finding is about a file, so both formats show it on line 1. GitHub
+annotates the first 10 of each level in a step, warnings first, and the log lists them all. What
+`next-coverage.json` suppresses is left out of both, and named in the log or in the SARIF
+notifications.
+
 ### The JSON contract
 
 ```json
@@ -283,13 +312,12 @@ does, and the [changelog](CHANGELOG.md) says so.
 ## Roadmap
 
 Shipped: the inventory, pair rules across files, the module graph and the client boundary, the
-documented constraints, suppressing a finding, and the rendering-mode half of the build contrast.
+documented constraints, suppressing a finding, SARIF and GitHub annotations, and the rendering-mode half of the build contrast.
 
 Next:
 
 - **Conditions that fire on real code.** Widen what the *would apply* bucket can argue on projects
   people actually run, measured against public projects rather than fixtures built to trigger them.
-- **Output for CI**: SARIF and GitHub annotations beside the JSON.
 - **Whole workspaces** in one run.
 - **The rest of the build contrast**, where a build records enough to compare against.
 

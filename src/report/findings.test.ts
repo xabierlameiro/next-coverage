@@ -1,0 +1,314 @@
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { ConstraintFinding } from "../collect/constraints.js";
+import { EMPTY_CONTRAST } from "../collect/contrast.js";
+import { repositoryRootOf } from "../collect/repository.js";
+import { renderAnnotations } from "./annotations.js";
+import type { ClassifiedEntry, CoverageResult } from "./classify.js";
+import { listFindings } from "./findings.js";
+import { serialiseSarif } from "./sarif.js";
+
+/** An app two levels below the root of its repository, which is where GitHub reads paths from. */
+function monorepo() {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "next-coverage-findings-")));
+  const projectRoot = join(root, "apps", "web");
+  mkdirSync(join(root, ".git"));
+  for (const file of [
+    "app/[id]/page.tsx",
+    "app/@side/x.css",
+    "app/@side/default.tsx",
+    "lib/a.ts",
+  ]) {
+    mkdirSync(join(projectRoot, file, ".."), { recursive: true });
+    writeFileSync(join(projectRoot, file), "");
+  }
+  return { projectRoot, repositoryRoot: repositoryRootOf(projectRoot), root };
+}
+
+const RUN = monorepo();
+
+function entry(over: Partial<ClassifiedEntry> & Pick<ClassifiedEntry, "id">): ClassifiedEntry {
+  return {
+    domain: "functions",
+    title: over.id.split("/").at(-1) ?? over.id,
+    bucket: "used",
+    evidence: ["app/[id]/page.tsx"],
+    docs: { path: "x.md", url: `https://nextjs.org/docs/${over.id}` },
+    ...over,
+  };
+}
+
+function resultOf(
+  entries: readonly ClassifiedEntry[],
+  over: Partial<CoverageResult> = {},
+): CoverageResult {
+  return {
+    entries,
+    removedOptions: [],
+    contrast: EMPTY_CONTRAST,
+    suppressedEntries: 0,
+    unusedSuppressions: [],
+    ...over,
+  } as unknown as CoverageResult;
+}
+
+const SUGGESTION = entry({
+  id: "functions/cacheLife",
+  bucket: "would-apply",
+  evidence: ["app/[id]/page.tsx", "lib/a.ts"],
+  note: "seen",
+  gain: "gained",
+});
+const ORPHANS = entry({
+  id: "functions/cacheTag",
+  unmatched: {
+    note: "nothing invalidates it",
+    declarations: [
+      { value: "posts", files: ["lib/a.ts"] },
+      { value: "users", files: ["lib/a.ts", "app/[id]/page.tsx"] },
+    ],
+  },
+});
+
+const constraint = (over: object) => over as unknown as ConstraintFinding;
+
+describe("listing findings one by one", () => {
+  it("should find the root of the repository above the app, and settle for the app outside one", () => {
+    expect(RUN.repositoryRoot).toBe(RUN.root);
+    const alone = mkdtempSync(join(tmpdir(), "next-coverage-alone-"));
+    expect(repositoryRootOf(alone)).toBe(alone);
+  });
+
+  it("should name files from the repository, and put what is contradicted first", () => {
+    const found = listFindings(resultOf([SUGGESTION, ORPHANS]), RUN);
+    expect(found.map(({ rule, level, files }) => ({ rule, level, files }))).toEqual([
+      { rule: "functions/cacheTag", level: "warning", files: ["apps/web/lib/a.ts"] },
+      {
+        rule: "functions/cacheTag",
+        level: "warning",
+        files: ["apps/web/lib/a.ts", "apps/web/app/[id]/page.tsx"],
+      },
+      {
+        rule: "functions/cacheLife",
+        level: "note",
+        files: ["apps/web/app/[id]/page.tsx", "apps/web/lib/a.ts"],
+      },
+    ]);
+  });
+
+  it("should put each condition of a suggestion on its own files", () => {
+    const composed = entry({
+      id: "functions/x",
+      alsoWouldApply: {
+        gain: "a; b",
+        evidence: ["app/[id]/page.tsx", "lib/a.ts"],
+        reasons: [
+          { note: "one", gain: "a", evidence: ["app/[id]/page.tsx"] },
+          { note: "two", gain: "b", evidence: ["lib/a.ts"] },
+        ],
+      },
+    });
+    expect(listFindings(resultOf([composed]), RUN)).toMatchObject([
+      { kind: "alsoWouldApply", message: "one\na", files: ["apps/web/app/[id]/page.tsx"] },
+      { kind: "alsoWouldApply", message: "two\nb", files: ["apps/web/lib/a.ts"] },
+    ]);
+  });
+
+  it("should cite every file of a chain, a file for a directory, and never one outside", () => {
+    const cited = (evidence: readonly string[]) =>
+      listFindings(resultOf([{ ...SUGGESTION, evidence }]), RUN)[0]?.files;
+    expect(cited(["app/[id]/page.tsx → lib/a.ts"])).toEqual([
+      "apps/web/app/[id]/page.tsx",
+      "apps/web/lib/a.ts",
+    ]);
+    expect(cited(["app/@side"])).toEqual(["apps/web/app/@side/default.tsx"]);
+    expect(cited(["/elsewhere/a.ts"])).toEqual(["apps/web/package.json"]);
+  });
+
+  it("should put a removed segment config on the segment, and only note a restated default", () => {
+    const configured = entry({
+      id: "config/next-config-js/cacheComponents",
+      constraints: {
+        note: "n",
+        items: [
+          constraint({
+            kind: "segment-config-removed",
+            option: "cacheComponents",
+            consequence: "the build stops",
+            source: "next.config.ts",
+            segments: [{ file: "app/[id]/page.tsx", exported: "dynamic" }],
+          }),
+          constraint({
+            kind: "restates-default",
+            option: "serverExternalPackages",
+            packages: ["sharp"],
+            whatNextDoes: "keeps external",
+            source: "next.config.ts",
+          }),
+          constraint({
+            kind: "missing-module",
+            option: "instrumentationClientInject",
+            modules: [{ value: "./gone", as: "path" }],
+            unread: 1,
+            source: "next.config.ts",
+          }),
+        ],
+      },
+    });
+    const found = listFindings(resultOf([configured]), RUN);
+    expect(found.map(({ level, files }) => [level, files[0]])).toEqual([
+      ["warning", "apps/web/app/[id]/page.tsx"],
+      ["warning", "apps/web/next.config.ts"],
+      ["note", "apps/web/next.config.ts"],
+    ]);
+    expect(found[0]?.message).toContain("exports dynamic");
+  });
+
+  it("should list a leak, a directive, a removed option and a build that disagreed", () => {
+    const client = entry({
+      id: "directives/use-client",
+      leaks: {
+        note: "n",
+        items: [
+          {
+            module: "lib/a.ts",
+            specifier: "server-only",
+            chain: ["app/[id]/page.tsx", "lib/a.ts"],
+          },
+        ],
+      },
+      directivesWithoutReason: { note: "d", items: [{ module: "lib/a.ts", exclusiveModules: 0 }] },
+    });
+    const removedOptions = [
+      { option: "amp", removedIn: "16", migration: "drop it", source: "next.config.ts" },
+    ];
+    const contrast = {
+      ...EMPTY_CONTRAST,
+      findings: [
+        {
+          claim: "force-static" as const,
+          route: "/x",
+          source: "app/[id]/page.tsx",
+          expected: "static",
+          recorded: "dynamic",
+        },
+      ],
+    };
+    const found = listFindings(resultOf([client], { removedOptions, contrast }), RUN);
+    expect(found.map(({ rule, kind, level }) => [rule, kind, level])).toEqual([
+      ["directives/use-client", "leaks", "warning"],
+      ["removed-option", "removedOptions", "warning"],
+      ["build-contrast", "build", "warning"],
+      ["directives/use-client", "directivesWithoutReason", "note"],
+    ]);
+    expect(found[0]?.files[0]).toBe("apps/web/lib/a.ts");
+    // A rule nothing declares would leave the result pointing at another one.
+    const [run] = serialiseSarif(resultOf([client], { removedOptions, contrast }), {
+      ...RUN,
+      toolVersion: "1.2.3",
+    }).runs;
+    for (const { ruleId, ruleIndex } of run?.results ?? []) {
+      expect(run?.tool.driver.rules[ruleIndex]?.id).toBe(ruleId);
+    }
+  });
+});
+
+const SUPPRESSED = {
+  suppressedEntries: 1,
+  unusedSuppressions: [{ entry: "functions/gone", why: "unknown-entry" as const }],
+};
+const DISMISSED = entry({
+  id: "components/image",
+  bucket: "not-applicable",
+  suppressed: [{ entry: "components/image", reason: "data URLs", hides: ["would-apply"] }],
+});
+
+describe("the SARIF log", () => {
+  const sarif = (result: CoverageResult, over: object = {}) =>
+    serialiseSarif(result, { ...RUN, toolVersion: "1.2.3", ...over }).runs[0];
+
+  it("should write one result for the findings of a rule at one file", () => {
+    const run = sarif(resultOf([ORPHANS, SUGGESTION]));
+    expect(run?.results).toHaveLength(2);
+    expect(run?.results[0]).toMatchObject({
+      ruleId: "functions/cacheTag",
+      level: "warning",
+      locations: [
+        {
+          physicalLocation: {
+            artifactLocation: { uri: "apps/web/lib/a.ts", uriBaseId: "%SRCROOT%" },
+            region: { startLine: 1 },
+          },
+        },
+      ],
+    });
+    expect(run?.results[0]?.message.text).toContain("posts");
+    expect(run?.results[0]?.message.text).toContain("users");
+  });
+
+  it("should write a path as a URI and declare the page of each rule", () => {
+    const run = sarif(resultOf([SUGGESTION]));
+    const at = run?.results[0]?.locations[0]?.physicalLocation.artifactLocation.uri;
+    expect(at).toBe("apps/web/app/%5Bid%5D/page.tsx");
+    expect(run?.tool.driver.rules[0]?.helpUri).toBe(SUGGESTION.docs.url);
+  });
+
+  it("should leave a dismissed finding out and say so", () => {
+    const run = sarif(resultOf([DISMISSED], SUPPRESSED));
+    expect(run?.results).toEqual([]);
+    const said = run?.invocations[0]?.toolExecutionNotifications.map((each) => each.message.text);
+    expect(said?.join("\n")).toContain("data URLs");
+    expect(said?.join("\n")).toContain("functions/gone");
+  });
+
+  it("should not carry the machine's directories, nor claim a run without a surface", () => {
+    expect(JSON.stringify(sarif(resultOf([SUGGESTION, ORPHANS])))).not.toContain(RUN.root);
+    const run = sarif(resultOf([]), { surfaceUnavailable: "no next" });
+    expect(run?.invocations[0]).toMatchObject({
+      executionSuccessful: false,
+      toolExecutionNotifications: [{ level: "error" }],
+    });
+  });
+});
+
+describe("the annotations", () => {
+  it("should write a command per finding and plain lines after them", () => {
+    const lines = renderAnnotations(resultOf([SUGGESTION, DISMISSED], SUPPRESSED), RUN).split("\n");
+    expect(lines[0]).toBe(
+      "::notice file=apps/web/app/[id]/page.tsx,title=functions/cacheLife::seen%0Agained%0Aand 1 more: apps/web/lib/a.ts",
+    );
+    expect(lines[1]).toBe("next-coverage: 0 to look at, 1 to consider");
+    expect(lines.join("\n")).toContain("data URLs");
+    expect(lines.filter((line) => line.startsWith("::"))).toHaveLength(1);
+  });
+
+  it("should escape what would end a command or a property", () => {
+    const hostile = entry({
+      id: "functions/cacheTag",
+      unmatched: {
+        note: "n",
+        declarations: [{ value: "100%\n::error::x", files: ["lib/a,b:c.ts"] }],
+      },
+    });
+    const [command, ...rest] = renderAnnotations(resultOf([hostile]), RUN).split("\n");
+    expect(command).toContain("file=apps/web/lib/a%2Cb%3Ac.ts,");
+    expect(command).toContain("100%25%0A::error::x");
+    expect(rest.some((line) => line.startsWith("::"))).toBe(false);
+  });
+
+  it("should say when GitHub shows fewer than were found", () => {
+    const declarations = Array.from({ length: 11 }, (_, index) => ({
+      value: `tag-${index}`,
+      files: ["lib/a.ts"],
+    }));
+    const many = entry({ id: "functions/cacheTag", unmatched: { note: "n", declarations } });
+    expect(renderAnnotations(resultOf([many]), RUN)).toContain("first 10 of each");
+  });
+
+  it("should say as an error that there was no surface to read against", () => {
+    const text = renderAnnotations(resultOf([]), { ...RUN, surfaceUnavailable: "no next" });
+    expect(text).toBe("::error title=next-coverage::Surface could not be derived: no next\n");
+  });
+});

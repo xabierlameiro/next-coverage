@@ -3,6 +3,7 @@ import { SUPPRESSIONS_FILE } from "../collect/suppressions.js";
 import type { StopReason } from "../types.js";
 import type { ClassifiedEntry, CoverageResult, SkippedLink } from "./classify.js";
 import { spellingControls } from "./control-characters.js";
+import { constraintStatements } from "./statements.js";
 
 export type RenderOptions = {
   readonly colour: boolean;
@@ -154,153 +155,12 @@ function renderGroup(
     if (entry.constraints) {
       const { note, items } = entry.constraints;
       lines.push(`      ${paint(note, DIM, options.colour)}`);
-      for (const finding of items) {
-        if (finding.kind === "restates-default") {
-          // What the framework does, and the packages it does it to. Not that the line is
-          // redundant: a project may pin one against a release dropping it from the default.
-          const names = finding.packages.join(", ");
-          lines.push(
-            `        ${finding.option} ${paint(`names ${names}, which ${finding.whatNextDoes} by default`, DIM, options.colour)}`,
-          );
-          continue;
-        }
-        if (finding.kind === "intercepted-route") {
-          // The path, and the file that answers requests there. Not that either is wrong: a
-          // project may be retiring the route and have left the file where it was.
-          for (const route of finding.routes) {
-            lines.push(
-              `        ${route.pattern} ${paint(`is routed away by ${finding.option}, so ${route.serves} is not reached`, DIM, options.colour)}`,
-            );
-          }
-          if (finding.unread > 0) {
-            const rules = finding.unread === 1 ? "rule" : "rules";
-            lines.push(
-              `        ${paint(`${finding.unread} ${rules} could not be read, so this is what was legible`, DIM, options.colour)}`,
-            );
-          }
-          continue;
-        }
-        if (finding.kind === "redirect-loop") {
-          // The rule, and what its source does with the destination. Not that it is a mistake to
-          // write: what the framework does with it is the whole claim.
-          for (const rule of finding.rules) {
-            lines.push(
-              `        ${rule.source} ${paint(`redirects to ${rule.destination}, which the same rule matches again, so the request redirects to itself`, DIM, options.colour)}`,
-            );
-          }
-          continue;
-        }
-        if (finding.kind === "unprefixed-asset") {
-          // The value the documentation asks for, and the sources written without it. Not that
-          // they are wrong: a project may serve those paths through a rewrite of its own.
-          for (const asset of finding.assets) {
-            lines.push(
-              `        ${asset.value} ${paint(`in ${asset.file} carries no ${finding.option}, so it is requested without ${finding.prefix}`, DIM, options.colour)}`,
-            );
-          }
-          continue;
-        }
-        if (finding.kind === "missing-module") {
-          // The entry and how it was looked for, so a reader can see which resolution was tried.
-          for (const module of finding.modules) {
-            const how =
-              module.as === "path"
-                ? "no file under the project root"
-                : "not a declared or installed package";
-            lines.push(
-              `        ${module.value} ${paint(`is imported by ${finding.option}, and is ${how}`, DIM, options.colour)}`,
-            );
-          }
-          if (finding.unread > 0) {
-            const entries = finding.unread === 1 ? "entry" : "entries";
-            lines.push(
-              `        ${paint(`${finding.unread} ${entries} could not be read, so this is what was legible`, DIM, options.colour)}`,
-            );
-          }
-          continue;
-        }
-        if (finding.kind === "bundler-scope") {
-          // The setting, what its page scopes it to, and what the scripts run. Not that the line
-          // is wrong: a project may be keeping it for a bundler it means to return to.
-          const running = finding.running.join(" and ");
-          for (const setting of finding.settings) {
-            const named =
-              setting.value === undefined
-                ? setting.option
-                : `${setting.option}: '${setting.value}'`;
-            lines.push(
-              `        ${named} ${paint(`is documented for ${setting.scope}, and the scripts run ${running}`, DIM, options.colour)}`,
-            );
-          }
-          continue;
-        }
-        if (finding.kind === "off-level-file") {
-          const level = finding.level === "" ? "the project root" : `${finding.level}/`;
-          lines.push(
-            `        ${finding.source} ${paint(
-              finding.readByTurbopack
-                ? `sits outside ${level}, where the page places it: webpack ignores it there and Turbopack loads it`
-                : `sits outside ${level}, where the page places it, and neither bundler loads it there`,
-              DIM,
-              options.colour,
-            )}`,
-          );
-          continue;
-        }
-        if (finding.kind === "exposed-testing-api") {
-          lines.push(
-            `        ${finding.option} ${paint("is true for every build, so any request with the testing cookie can hold request-time content back", DIM, options.colour)}`,
-          );
-          continue;
-        }
-        if (finding.kind === "renamed-pair") {
-          lines.push(
-            `        ${finding.option} ${paint(`is set together with its former name ${finding.former}, which the config loader rejects`, DIM, options.colour)}`,
-          );
-          continue;
-        }
-        if (finding.kind === "failing-combination") {
-          // The setting, the version it meets, and what the page says happens. Not that the
-          // configuration is wrong: a project mid-migration may be holding it knowingly.
-          lines.push(
-            `        ${finding.option} ${paint(`is off with ${finding.withPackage} ${finding.majorInstalled} installed, and ${finding.consequence}`, DIM, options.colour)}`,
-          );
-          continue;
-        }
-        if (finding.kind === "segment-config-removed") {
-          // What the option removed and where the project still exports it. Not that the segment is
-          // wrong: a project part-way through this migration holds the combination knowingly.
-          lines.push(
-            `        ${finding.option} ${paint(`is on, and ${finding.consequence}`, DIM, options.colour)}`,
-          );
-          for (const segment of finding.segments.slice(0, 3)) {
-            lines.push(
-              `          ${paint(`${segment.file} exports ${segment.exported}`, DIM, options.colour)}`,
-            );
-          }
-          if (finding.segments.length > 3) {
-            lines.push(
-              `          ${paint(`and ${finding.segments.length - 3} more`, DIM, options.colour)}`,
-            );
-          }
-          continue;
-        }
-        if (finding.kind === "absent-prerequisite") {
-          // What the option governs and what it needs. Not that it is wrong: a project may be
-          // configuring ahead of a file it is about to add.
-          lines.push(
-            `        ${finding.option} ${paint(`needs ${finding.needs}`, DIM, options.colour)}`,
-          );
-          continue;
-        }
-        const slots = finding.staticSlots.map((slot) => `@${slot.slot}`).join(", ");
-        const others = finding.otherDynamic > 0 ? ` and ${finding.otherDynamic} more` : "";
-        lines.push(
-          `        ${finding.segment} ${paint(`${slots} beside @${finding.cause}${others}`, DIM, options.colour)}`,
-        );
-        // A chain of one means the slot's own file decided it, so there is nothing to follow.
-        if (finding.causeChain.length > 1) {
-          lines.push(`          ${paint(finding.causeChain.join(" → "), DIM, options.colour)}`);
+      for (const statement of items.flatMap(constraintStatements)) {
+        const said = paint(statement.said, DIM, options.colour);
+        const head = statement.subject === undefined ? said : `${statement.subject} ${said}`;
+        lines.push(`        ${head}`);
+        for (const detail of statement.details ?? []) {
+          lines.push(`          ${paint(detail, DIM, options.colour)}`);
         }
       }
     }
@@ -1101,7 +961,7 @@ function removedOptionNotes(removed: CoverageResult["removedOptions"]): string[]
  * What the project dismissed, named entry by entry with the reason it gave, and the dismissals that
  * hid nothing. Printed in both views: a shorter report has to say what made it shorter.
  */
-function suppressionNotes(result: CoverageResult): string[] {
+export function suppressionNotes(result: CoverageResult): string[] {
   const notes: string[] = [];
   if (result.suppressedEntries > 0) {
     notes.push(

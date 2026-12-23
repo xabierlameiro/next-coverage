@@ -218,7 +218,9 @@ steps:
 
 What the code contradicts is a warning and a suggestion is a note; nothing is an error. Paths are
 relative to the repository, so an app of a monorepo needs no setting; when uploading more than one,
-give each its own `category`. A finding is about a file, so both formats show it on line 1. GitHub
+give each its own `category`. A finding is about a file, so both formats show it on line 1. Code
+scanning follows an alert by that line: editing the top of the file closes it and opens a new one, so
+an alert dismissed there comes back, and `next-coverage.json` is the lasting way to silence it. GitHub
 annotates the first 10 of each level in a step, warnings first, and the log lists them all. What
 `next-coverage.json` suppresses is left out of both, and named in the log or in the SARIF
 notifications.

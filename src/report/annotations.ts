@@ -18,8 +18,8 @@ function escapeProperty(text: string): string {
 const COMMANDS = { warning: "warning", note: "notice" } as const;
 
 /**
- * The findings as workflow commands, which GitHub Actions turns into annotations on the files. No
- * line is given because none is known: GitHub puts the annotation on the first one.
+ * The findings as workflow commands, which GitHub Actions turns into annotations on the files. A
+ * finding has no line, so the first one is named: without it GitHub records line 0.
  */
 export function renderAnnotations(
   result: CoverageResult,
@@ -36,7 +36,7 @@ export function renderAnnotations(
     const more = others.length === 0 ? "" : `\nand ${others.length} more: ${others.join(", ")}`;
     const title = escapeProperty(spellingControls(rule));
     // The path is escaped and not respelled: it has to name the file GitHub looks for.
-    return `::${COMMANDS[level]} file=${escapeProperty(file)},title=${title}::${escapeMessage(message + more)}`;
+    return `::${COMMANDS[level]} file=${escapeProperty(file)},line=1,title=${title}::${escapeMessage(message + more)}`;
   });
 
   const count = (level: Finding["level"]): number =>

@@ -277,7 +277,7 @@ describe("the annotations", () => {
   it("should write a command per finding and plain lines after them", () => {
     const lines = renderAnnotations(resultOf([SUGGESTION, DISMISSED], SUPPRESSED), RUN).split("\n");
     expect(lines[0]).toBe(
-      "::notice file=apps/web/app/[id]/page.tsx,title=functions/cacheLife::seen%0Agained%0Aand 1 more: apps/web/lib/a.ts",
+      "::notice file=apps/web/app/[id]/page.tsx,line=1,title=functions/cacheLife::seen%0Agained%0Aand 1 more: apps/web/lib/a.ts",
     );
     expect(lines[1]).toBe("next-coverage: 0 to look at, 1 to consider");
     expect(lines.join("\n")).toContain("data URLs");

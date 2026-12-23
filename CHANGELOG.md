@@ -6,6 +6,13 @@ entry from the Conventional Commits merged to `main`. The project follows
 the JSON contract. `schemaVersion` in the JSON output moves whenever its shape does, and the entry
 says so.
 
+## [0.6.1](https://github.com/xabierlameiro/next-coverage/compare/v0.6.0...v0.6.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* put GitHub annotations on line 1 ([#101](https://github.com/xabierlameiro/next-coverage/issues/101)) ([20dd60e](https://github.com/xabierlameiro/next-coverage/commit/20dd60e171d86b8d1b9d3d804adc943d96d0d7d2))
+
 ## [0.6.0](https://github.com/xabierlameiro/next-coverage/compare/v0.5.0...v0.6.0) (2026-12-22)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "next-coverage",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Reads a Next.js App Router project against the docs its installed next ships: configuration the framework will not honour, the APIs you use, and the ones that would apply.",
   "keywords": [
     "nextjs",

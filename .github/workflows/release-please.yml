@@ -29,7 +29,7 @@ jobs:
       # No `release-type` input on purpose. Passing one puts the action in its simple mode, where it
       # builds a config from the inputs and ignores release-please-config.json, so
       # `bump-minor-pre-major` would stop applying and a breaking change would release 1.0.0.
-      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
 
   publish:

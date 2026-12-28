@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { dirname, join, parse, relative, sep } from "node:path";
+import { readFlag, readRoutingRules } from "../collect/config.js";
 import { type ConventionName, isStaticMetadataFile } from "../collect/conventions.js";
-import { pageUrls, routeMatcher } from "../collect/routes.js";
+import { pageUrls, routeMatcher, servedByRouteHandler } from "../collect/routes.js";
 import { productionFiles } from "../collect/sources.js";
 import type { PredicateContext, PredicateSet, Suggestion, Verdict } from "./types.js";
 import { match, NO_MATCH, suggest } from "./types.js";
@@ -53,12 +54,76 @@ function servedByImageConvention(context: PredicateContext, path: string): boole
 }
 
 /**
+ * The paths a manifest URL can name inside the app, which is what its files and routes are written
+ * against.
+ *
+ * Next.js serves everything under `basePath` and leaves the manifest as written, so the URL carries
+ * the prefix and nothing on disk does. The URL as written stays among them: with a `basePath` it
+ * answers 404 here, and what serves the rest of the domain is not in this project to be read. A
+ * `basePath` that could not be read may be any number of the leading segments.
+ */
+function pathsWithinApp(context: PredicateContext, path: string): readonly string[] {
+  const basePath = readFlag(context.project.config, "basePath");
+  if (basePath.status === "unresolved") {
+    const segments = path.split("/").slice(1);
+    return segments.map((_, index) => `/${segments.slice(index).join("/")}`);
+  }
+  const prefix = basePath.value;
+  return typeof prefix === "string" && prefix !== "" && path.startsWith(`${prefix}/`)
+    ? [path, path.slice(prefix.length)]
+    : [path];
+}
+
+/**
+ * Whether the `source` of a routing rule could take a path. Generous where the pattern is not
+ * spelled out: a parameter is any segment, whatever expression narrows it, and one that repeats
+ * is any number of them.
+ */
+function ruleCouldTake(source: string, path: string): boolean {
+  const body = source
+    .split("/")
+    .filter((segment) => segment !== "")
+    .map((segment) => {
+      if (/[*+]$|\.[*+]/.test(segment)) return "(?:/.*)?";
+      if (/[:(){}?]/.test(segment)) return segment.endsWith("?") ? "(?:/[^/]+)?" : "/[^/]+";
+      return `/${segment.replace(/[.^$|[\]\\]/g, "\\$&")}`;
+    })
+    .join("");
+  return new RegExp(`^${body}/?$`, "i").test(path);
+}
+
+/**
+ * Whether a rewrite or a redirect could answer a URL. An option or a rule that could not be read
+ * counts as one that does, because it may name any path.
+ *
+ * A redirect with a condition does not count. It is how a project sends one host to another, on a
+ * source matching every path, and the request that stays is still unanswered.
+ */
+function answeredByARule(
+  context: PredicateContext,
+  path: string,
+  within: readonly string[],
+): boolean {
+  return ["rewrites", "redirects"].some((option) => {
+    const declared = readRoutingRules(context.project.config, option);
+    if (declared.status === "unresolved" || declared.value.skipped.length > 0) return true;
+    return declared.value.rules.some(
+      (rule) =>
+        !(option === "redirects" && rule.condition === "conditional") &&
+        (rule.unprefixed ? [path] : within).some((each) => ruleCouldTake(rule.source, each)),
+    );
+  });
+}
+
+/**
  * Icon sources a manifest names that nothing in the project serves.
  *
  * Resolution goes through `public/` as well as the conventions, and that is the half a first
  * attempt at this condition got wrong: a manifest's `src` is a URL, and one served from `public/`
  * is provided without any convention being involved. Checking the conventions alone reported the
  * one fixture with a manifest, which was correct.
+ *
+ * A route handler, a rewrite and a redirect answer on URLs of their own, so they count too.
  *
  * Any other image in the app directory is not served: `app/logo.png` answers 404. An absolute URL
  * is skipped. Another host serves it, and nothing here can confirm or deny that.
@@ -79,10 +144,15 @@ function iconSourcesNothingProvides(context: PredicateContext): string[] {
       // A query or a fragment does not choose the file.
       const path = source.replace(/[?#].*$/, "");
       if (path === "/" || path === "") continue;
+      const within = pathsWithinApp(context, path);
       const served =
-        existsSync(join(publicDirectory, path)) ||
-        (path === "/favicon.ico" && existsSync(favicon)) ||
-        servedByImageConvention(context, path);
+        within.some(
+          (each) =>
+            existsSync(join(publicDirectory, each)) ||
+            (each === "/favicon.ico" && existsSync(favicon)) ||
+            servedByImageConvention(context, each) ||
+            servedByRouteHandler(context.tree, each),
+        ) || answeredByARule(context, path, within);
       if (!served) missing.add(source);
     }
   }

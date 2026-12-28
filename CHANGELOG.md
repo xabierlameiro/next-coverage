@@ -6,6 +6,13 @@ entry from the Conventional Commits merged to `main`. The project follows
 the JSON contract. `schemaVersion` in the JSON output moves whenever its shape does, and the entry
 says so.
 
+## [0.6.2](https://github.com/xabierlameiro/next-coverage/compare/v0.6.1...v0.6.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* count routes, rewrites and basePath as serving a manifest icon ([#105](https://github.com/xabierlameiro/next-coverage/issues/105)) ([467f6ba](https://github.com/xabierlameiro/next-coverage/commit/467f6bab523e0f121270cc075e25254059bbf854))
+
 ## [0.6.1](https://github.com/xabierlameiro/next-coverage/compare/v0.6.0...v0.6.1) (2026-12-23)
 
 

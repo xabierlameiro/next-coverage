@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fileIn, fixtureContext } from "../../test-support/corpus.js";
+import { readNextConfig } from "../collect/config.js";
 import { buildGraph } from "../collect/graph.js";
 import { EMPTY_JOIN } from "../collect/output.js";
 import type { Bundler, ProjectContext } from "../collect/project.js";
@@ -28,7 +29,7 @@ function project(files: Record<string, string>): PredicateContext {
     appDirectory,
     installedNext: undefined,
     version: resolved("16.3.0"),
-    config: undefined,
+    config: readNextConfig(root),
     declaredPackages: resolved(new Set<string>()),
     bundlers: resolved(new Set<Bundler>(["turbopack"])),
     typeScriptMajor: unresolved("no installed typescript in this fixture"),
@@ -148,6 +149,106 @@ describe("a manifest naming an icon nothing provides", () => {
       "/other/icon",
     ])("should report %s", (source) => {
       expect(reported(source)).toBe(true);
+    });
+  });
+
+  /** Each URL and its answer were read off `next build && next start` on Next.js 16.5.3. */
+  describe("against what answers without being a file", () => {
+    const get = "export function GET() { return new Response('x'); }";
+    const files = {
+      "app/icon.tsx": "export default function Icon() { return null; }",
+      "app/api/icon/route.ts": get,
+      "app/api/img/[name]/route.ts": get,
+      "app/files/[...p]/route.ts": get,
+      "app/[slug]/page.tsx": "export default function Page() { return null; }",
+      "public/p.png": "png",
+    };
+    const rules = `
+      async rewrites() {
+        return [
+          { source: "/rw/:f", destination: "/:f" },
+          { source: "/rwx.png", destination: "/p.png" },
+          { source: "/bare.png", destination: "https://example.com/p.png", basePath: false },
+        ];
+      },
+      async redirects() {
+        return [{ source: "/red.png", destination: "/p.png", permanent: false }];
+      },`;
+    const reported = (config: string, source: string): boolean | undefined =>
+      verdictOn(
+        project({
+          ...files,
+          "next.config.js": `module.exports = { ${config} };`,
+          "app/manifest.ts": manifestNaming(source),
+        }),
+      )?.matched;
+
+    it.each(["/icon", "/api/icon", "/api/img/a.png", "/files/a/b.png", "/rw/p.png", "/red.png"])(
+      "should say nothing about %s without a basePath",
+      (source) => {
+        expect(reported(rules, source)).toBe(false);
+      },
+    );
+
+    it.each([
+      "/docs/icon",
+      "/docs/p.png",
+      "/docs/api/icon",
+      "/docs/api/img/a.png",
+      "/docs/files/a/b.png",
+      "/docs/rw/p.png",
+      "/docs/rwx.png",
+      "/docs/red.png",
+      "/bare.png",
+    ])("should say nothing about %s under basePath /docs", (source) => {
+      expect(reported(`basePath: "/docs", ${rules}`, source)).toBe(false);
+    });
+
+    it.each(["/docs/x/gone.png", "/docs/rw/a/b.png", "/docs/bare.png", "/docsp.png"])(
+      "should report %s under basePath /docs",
+      (source) => {
+        expect(reported(`basePath: "/docs", ${rules}`, source)).toBe(true);
+      },
+    );
+
+    it("should report a prefixed source where no basePath is set", () => {
+      expect(reported("", "/docs/p.png")).toBe(true);
+    });
+
+    it("should accept any prefix where basePath cannot be read", () => {
+      expect(reported("basePath: process.env.BASE", "/docs/p.png")).toBe(false);
+      expect(reported("basePath: process.env.BASE", "/docs/x/gone.png")).toBe(true);
+    });
+
+    it("should say nothing where the rewrites cannot be read", () => {
+      expect(reported("rewrites: makeRewrites()", "/x/gone.png")).toBe(false);
+      expect(reported("async rewrites() { return [...(await load())]; }", "/x/gone.png")).toBe(
+        false,
+      );
+    });
+
+    it.each([
+      ["/:path*", "/x/gone.png", false],
+      ["/cdn/:path*", "/cdn/a/b.png", false],
+      ["/cdn/:path*", "/x/gone.png", true],
+      ["/:lang(en|es)/logo.png", "/en/logo.png", false],
+      ["/:lang(en|es)/logo.png", "/en/gone.png", true],
+      ["/img/(.*)", "/img/a/b.png", false],
+    ])("should read the pattern %s against %s", (source, icon, missing) => {
+      const rewrites = `async rewrites() { return [{ source: "${source}", destination: "/p.png" }]; }`;
+      expect(reported(rewrites, icon)).toBe(missing);
+    });
+
+    it("should not take a redirect between hosts for something that serves the icon", () => {
+      const redirects = `async redirects() {
+        return [{
+          source: "/:path*",
+          has: [{ type: "host", value: "www.example.com" }],
+          destination: "https://example.com/:path*",
+          permanent: true,
+        }];
+      }`;
+      expect(reported(redirects, "/x/gone.png")).toBe(true);
     });
   });
 

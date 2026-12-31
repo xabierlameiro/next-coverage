@@ -77,7 +77,8 @@ which the build warns about and ignores. **One is about renames**: an option set
 current name and the former one the installed config loader still accepts, which stops the build.
 
 **Pair rules across files.** A cache tag nothing invalidates, an invalidation of a tag nothing
-produces, a `revalidatePath` no route serves.
+produces, a `revalidatePath` that matches nothing the app serves. With a type, Next.js compares the
+path on disk, route groups included, so the finding gives the spelling that would match.
 
 **The client boundary.** The module graph gives the client closure: every file declaring
 `'use client'` plus everything it reaches. A module importing `server-only` that the client side

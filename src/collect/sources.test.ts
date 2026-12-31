@@ -473,8 +473,10 @@ describe("tags on the deprecated cache helper", () => {
     expect(callIn("const r = unstable_cache(f, ['k'])")?.optionTags).toEqual([]);
   });
 
-  it("should record nothing when the options argument is not an object literal", () => {
-    expect(callIn("const r = unstable_cache(f, ['k'], options)")?.optionTags).toEqual([]);
+  it("should leave the tags unread when the options argument is not an object literal", () => {
+    expect(callIn("const r = unstable_cache(f, ['k'], options)")?.optionTags).toEqual([
+      "unresolved",
+    ]);
   });
 
   it("should record nothing when the options argument carries no tags", () => {

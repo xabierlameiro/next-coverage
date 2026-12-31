@@ -315,6 +315,36 @@ describe("every constraint kind survives the contract", () => {
   });
 });
 
+describe("a revalidated path that matches nothing", () => {
+  it("should carry its type, its level and the spelling that would match", () => {
+    const declaration = {
+      value: "/blog/[slug]",
+      files: ["lib/a.ts"],
+      type: "page",
+      level: "note" as const,
+      wouldMatch: [{ path: "/(home)/blog/[slug]", type: "page" }],
+    };
+    const report = serialiseReport(
+      {
+        ...BASE_RESULT,
+        entries: [
+          {
+            id: "functions/revalidatePath",
+            domain: "functions",
+            title: "revalidatePath",
+            docs: DOCS,
+            bucket: "used",
+            evidence: ["lib/a.ts"],
+            unmatched: { note: "n", declarations: [declaration] },
+          },
+        ],
+      },
+      OPTIONS,
+    );
+    expect(report.entries[0]?.unmatched?.declarations).toEqual([declaration]);
+  });
+});
+
 describe("the workspace packages a project links to", () => {
   it("should be absent for a project outside any workspace", () => {
     expect(serialiseReport(BASE_RESULT, OPTIONS).totals.linkedPackages).toBeUndefined();

@@ -1,4 +1,5 @@
 import type { ConstraintFinding, LostImage } from "../collect/constraints.js";
+import type { Declaration } from "../collect/ledger.js";
 
 /** One line about a contradicted constraint, worded once for every output that prints it. */
 export type Statement = {
@@ -12,6 +13,29 @@ function unread(count: number, one: string, many: string): readonly Statement[] 
   if (count === 0) return [];
   const counted = `${count} ${count === 1 ? one : many}`;
   return [{ said: `${counted} could not be read, so this is what was legible` }];
+}
+
+/**
+ * What a declaration with no counterpart says beyond the note above it. Only a revalidated path has
+ * more to say: which part of it Next.js does not match, and the spelling that would.
+ */
+export function unmatchedSentence(declaration: Declaration): string | undefined {
+  const { value, type, wouldMatch } = declaration;
+  const parts = [
+    ...(type === undefined && /\[[^/]+\]/.test(value) ? ["the type is missing"] : []),
+    ...(!value.startsWith("/") && wouldMatch !== undefined ? ["the leading slash is missing"] : []),
+    ...(wouldMatch === undefined ? [] : [`${wouldMatch.map(spelled).join(" or ")} would match`]),
+  ];
+  return parts.length === 0 ? undefined : parts.join("; ");
+}
+
+function spelled({ path, type }: { readonly path: string; readonly type?: string }): string {
+  return type === undefined ? `'${path}' without a type` : `'${path}' with type '${type}'`;
+}
+
+/** The declaration as the project wrote it. */
+export function unmatchedSubject({ value, type }: Declaration): string {
+  return type === undefined ? value : `${value} (${type})`;
 }
 
 /** What a file loses by replacing `openGraph`, worded to follow the file's name. */

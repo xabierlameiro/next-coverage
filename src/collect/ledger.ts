@@ -1,8 +1,8 @@
 import type { CallArgument } from "./calls.js";
 import { readFlagList } from "./config.js";
+import { type PathCall, unmatchedPaths } from "./path-revalidation.js";
 import type { ProjectContext } from "./project.js";
 import type { RouteTree } from "./routes.js";
-import { routableUrls, routeMatcher } from "./routes.js";
 import type { SourceFileRecord, SourceIndex } from "./sources.js";
 import { callsResolvedTo } from "./sources.js";
 
@@ -65,6 +65,12 @@ export const TAG_SURFACE = {
 export type Declaration = {
   readonly value: string;
   readonly files: readonly string[];
+  /** The type a `revalidatePath` call passes. */
+  readonly type?: string;
+  /** Whether what it misses can stay stale. A declaration without one is a warning. */
+  readonly level?: "warning" | "note";
+  /** How a `revalidatePath` call that matches nothing would match the route it names. */
+  readonly wouldMatch?: readonly { readonly path: string; readonly type?: string }[];
 };
 
 export type Ledger = {
@@ -72,7 +78,7 @@ export type Ledger = {
   readonly orphanTags: readonly Declaration[];
   /** Tags invalidated but produced nowhere in the project. */
   readonly phantomTags: readonly Declaration[];
-  /** Revalidated paths no route could serve. */
+  /** Revalidated paths that match nothing the app serves. */
   readonly unmatchedPaths: readonly Declaration[];
   /** Packages a config list names that the manifest does not declare, keyed by the option. */
   readonly undeclaredPackages: ReadonlyMap<string, readonly Declaration[]>;
@@ -97,12 +103,6 @@ function declarationsOf(index: ReadonlyMap<string, Set<string>>, absent: Readonl
     .filter(([value]) => !absent.has(value))
     .map(([value, files]) => ({ value, files: [...files].sort() }))
     .sort((a, b) => (a.value === b.value ? 0 : a.value < b.value ? -1 : 1));
-}
-
-function isServedByAnyRoute(path: string, routes: readonly string[]): boolean {
-  // A path written with dynamic segments is a pattern, and matches a route of that shape.
-  if (path.includes("[")) return routes.includes(path);
-  return routes.some((route) => routeMatcher(route).test(path));
 }
 
 /**
@@ -226,7 +226,7 @@ export function buildLedger(
 ): Ledger {
   const produced = new Map<string, Set<string>>();
   const consumed = new Map<string, Set<string>>();
-  const paths = new Map<string, Set<string>>();
+  const paths: PathCall[] = [];
   const settle = settlerFor(sources);
   let unresolved = 0;
   let unreadProduced = 0;
@@ -271,11 +271,17 @@ export function buildLedger(
   for (const { file, call } of callsResolvedTo(sources, CACHE_MODULE, PATH_REVALIDATOR)) {
     const { literals, unresolved: skipped } = literalsOf(file, call.args, settle);
     unresolved += skipped;
-    for (const path of literals) addTo(paths, path, file.path);
+    const [path] = literals;
+    if (path === undefined) continue;
+    const typed = call.args[1];
+    const type = typed === undefined ? undefined : settle(file, typed);
+    if (typed !== undefined && type === undefined) {
+      unresolved += 1;
+      continue;
+    }
+    // An empty type is no type to the framework either.
+    paths.push({ file: file.path, path, ...(type ? { type } : {}), within: call.within });
   }
-
-  const routes = routableUrls(tree);
-  const servedPaths = new Set([...paths.keys()].filter((path) => isServedByAnyRoute(path, routes)));
 
   const packages = undeclaredPackagesOf(project);
   // brianlovin/briOS invalidates through `for (const tag of config.tags) revalidateTag(tag)`, and
@@ -289,7 +295,7 @@ export function buildLedger(
     phantomTags: withholdPhantoms ? [] : phantomTags,
     withheldTags:
       (withholdOrphans ? orphanTags.length : 0) + (withholdPhantoms ? phantomTags.length : 0),
-    unmatchedPaths: declarationsOf(paths, servedPaths),
+    unmatchedPaths: unmatchedPaths(paths, tree, sources),
     undeclaredPackages: packages.found,
     unresolved: unresolved + packages.unresolved,
   };

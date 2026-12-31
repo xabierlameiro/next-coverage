@@ -1905,6 +1905,47 @@ describe("a segment still exporting what the configuration removed", () => {
   });
 });
 
+describe("a social image lost by nested metadata", () => {
+  it("should name six files, count the rest and say what was not read", () => {
+    const segments = Array.from({ length: 8 }, (_, index) => ({
+      file: `app/${index}/page.tsx`,
+      image: "app/layout.tsx",
+    }));
+    const output = renderReport(
+      {
+        ...RESULT,
+        constraintsContradicted: 1,
+        entries: [
+          {
+            id: "functions/generate-metadata",
+            domain: "functions",
+            title: "generateMetadata",
+            docs: DOCS,
+            bucket: "used" as const,
+            evidence: ["app/layout.tsx"],
+            constraints: {
+              note: "nested metadata replaces openGraph whole",
+              items: [
+                {
+                  kind: "metadata-image-lost" as const,
+                  entry: "functions/generate-metadata",
+                  segments,
+                  unread: 1,
+                },
+              ],
+            },
+          },
+        ],
+      },
+      OPTIONS,
+    );
+    expect(output).toContain("app/5/page.tsx sets openGraph without images");
+    expect(output).not.toContain("app/6/page.tsx");
+    expect(output).toContain("and 2 more");
+    expect(output).toContain("1 file could not be read");
+  });
+});
+
 describe("a redirect to its own source", () => {
   const WITH_LOOP = {
     ...RESULT,

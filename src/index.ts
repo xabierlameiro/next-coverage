@@ -28,6 +28,7 @@ import { readFrameworkDefaults, readRenamedOptions } from "./collect/defaults.js
 import { deriveSurface, documentsInstruction, readRemovedOptions } from "./collect/docs.js";
 import { buildGraph } from "./collect/graph.js";
 import { buildLedger } from "./collect/ledger.js";
+import { buildMetadataInheritance } from "./collect/metadata-inheritance.js";
 import { EMPTY_JOIN, joinRoutes, readBuildOutput, unavailableReason } from "./collect/output.js";
 import { discoverProject } from "./collect/project.js";
 import { buildRouteTree } from "./collect/routes.js";
@@ -206,8 +207,15 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
     placement,
     new Set(catalog.entries.map((entry) => entry.surface.id)),
   );
+  // Pages and layouts whose own `openGraph` drops the image a segment above them set.
+  const lostImages = buildMetadataInheritance(
+    tree,
+    sources,
+    new Set(catalog.entries.map((entry) => entry.surface.id)),
+  );
   const constraints = {
     findings: [
+      ...lostImages.findings,
       ...offLevel.findings,
       ...exposed.findings,
       ...renamed.findings,
@@ -236,7 +244,8 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
       removedOptions.checked +
       renamed.checked +
       exposed.checked +
-      offLevel.checked,
+      offLevel.checked +
+      lostImages.checked,
     // Defaults the comparison walked past for having no entry to report against. Stated rather
     // than dropped: the checked figure alone describes a narrower walk than the one that ran.
     withoutEntry: restatements.withoutEntry + renamed.withoutEntry,
@@ -256,6 +265,7 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
       ...removedOptions.unread,
       ...renamed.unread,
       ...exposed.unread,
+      ...lostImages.unread,
     ],
     removedOptions: removedOptions.findings,
   };

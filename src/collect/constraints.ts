@@ -292,7 +292,29 @@ export type OffLevelFileFinding = {
   readonly readByTurbopack: boolean;
 };
 
+/** A file whose own `openGraph` replaces one that carried an image. */
+export type LostImage = {
+  readonly file: string;
+  /** The layout or the `opengraph-image` file that sets the image. */
+  readonly image: string;
+  /**
+   * Whether the Twitter card still has an image. Absent where that could not be read, and on a
+   * layout with a file below that sets a card of its own.
+   */
+  readonly twitterKeepsImage?: boolean;
+};
+
+/** Segments that drop the social image they would have inherited. */
+export type MetadataImageLostFinding = {
+  readonly kind: "metadata-image-lost";
+  readonly entry: string;
+  readonly segments: readonly LostImage[];
+  /** Files that inherit an image and whose metadata could not be read. */
+  readonly unread: number;
+};
+
 export type ConstraintFinding =
+  | MetadataImageLostFinding
   | OffLevelFileFinding
   | ExposedTestingApiFinding
   | RenamedPairFinding

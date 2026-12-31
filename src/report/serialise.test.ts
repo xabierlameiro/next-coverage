@@ -255,6 +255,15 @@ describe("every constraint kind survives the contract", () => {
       source: "next.config.ts",
     },
     {
+      kind: "metadata-image-lost",
+      entry: "functions/generate-metadata",
+      segments: [
+        { file: "app/a/page.tsx", image: "app/layout.tsx", twitterKeepsImage: true },
+        { file: "app/b/page.tsx", image: "app/layout.tsx" },
+      ],
+      unread: 1,
+    },
+    {
       kind: "absent-prerequisite",
       entry: "config/next-config-js/mdxRs",
       option: "mdxRs",

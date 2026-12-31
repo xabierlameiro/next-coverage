@@ -166,6 +166,30 @@ describe("listing findings one by one", () => {
     expect(found[0]?.message).toContain("exports dynamic");
   });
 
+  it("should warn on each file that drops the social image, and cite where the image comes from", () => {
+    const segments = Array.from({ length: 8 }, (_, index) => ({
+      file: `app/${index}/page.tsx`,
+      image: "app/layout.tsx",
+      twitterKeepsImage: index === 0,
+    }));
+    const used = entry({
+      id: "functions/generate-metadata",
+      constraints: {
+        note: "n",
+        items: [constraint({ kind: "metadata-image-lost", segments, unread: 2 })],
+      },
+    });
+    const found = listFindings(resultOf([used]), RUN);
+    expect(found).toHaveLength(8);
+    expect(found[0]).toMatchObject({
+      level: "warning",
+      message:
+        "This file sets openGraph without images, which drops the image from app/layout.tsx; the Twitter card keeps an image",
+      files: ["apps/web/app/0/page.tsx", "apps/web/app/layout.tsx"],
+    });
+    expect(found[1]?.message).toContain("the Twitter card has none either");
+  });
+
   it("should list a leak, a directive, a removed option and a build that disagreed", () => {
     const client = entry({
       id: "directives/use-client",

@@ -57,6 +57,11 @@ function remainingConstraint(
   finding: ConstraintFinding,
   hidden: (file: string) => boolean,
 ): ConstraintFinding | undefined {
+  // The file setting the image is not what the finding is about, so naming it dismisses nothing.
+  if (finding.kind === "metadata-image-lost") {
+    const segments = finding.segments.filter((segment) => !hidden(segment.file));
+    return segments.length === 0 ? undefined : { ...finding, segments };
+  }
   if (hidden(finding.kind === "slot-mode" ? finding.segment : finding.source)) return undefined;
   switch (finding.kind) {
     case "intercepted-route": {

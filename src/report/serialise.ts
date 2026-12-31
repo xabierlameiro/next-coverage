@@ -60,6 +60,16 @@ export type SerialisedDirectiveWithoutReason = {
  */
 export type SerialisedConstraint =
   | {
+      readonly kind: "metadata-image-lost";
+      readonly entry: string;
+      readonly segments: readonly {
+        readonly file: string;
+        readonly image: string;
+        readonly twitterKeepsImage?: boolean;
+      }[];
+      readonly unread: number;
+    }
+  | {
       readonly kind: "slot-mode";
       readonly entry: string;
       readonly segment: string;
@@ -535,6 +545,19 @@ function serialiseLeak(leak: BoundaryLeak): SerialisedLeak {
  */
 function serialiseConstraint(finding: ConstraintFinding): SerialisedConstraint {
   switch (finding.kind) {
+    case "metadata-image-lost":
+      return {
+        kind: "metadata-image-lost",
+        entry: finding.entry,
+        segments: finding.segments.map((segment) => ({
+          file: segment.file,
+          image: segment.image,
+          ...(segment.twitterKeepsImage === undefined
+            ? {}
+            : { twitterKeepsImage: segment.twitterKeepsImage }),
+        })),
+        unread: finding.unread,
+      };
     case "slot-mode":
       return {
         kind: "slot-mode",

@@ -44,10 +44,10 @@ Beside the buckets, and not a fourth one, sit channels that hang off an entry wi
 **Documented constraints your code contradicts.** An API can be used and still have one of its
 documented rules broken. The finding reports what the framework does as a result, never that the
 code is wrong, and the report states how many constraints it checked even when none is contradicted.
-**Eighteen are checked today.** A check counts only where the thing it compares against could be
+**Nineteen are checked today.** A check counts only where the thing it compares against could be
 read, so a lower figure comes with what could not be read and why.
 
-The eighteen fall into fourteen kinds of finding. **Four read what the installed Next.js applies to
+The nineteen fall into fifteen kinds of finding. **Four read what the installed Next.js applies to
 every project whether or not the configuration says so**: the packages it already optimizes imports
 for, the ones it already treats as server-external, the ones it already transpiles, and the value it
 gives an option you did not set. They report where your configuration says the same thing again.
@@ -64,6 +64,10 @@ does not accept, and the end-to-end testing API turned on for every build rather
 **One reads where your files sit**: a proxy, middleware or instrumentation file outside the
 directory beside `app`, where the documentation places it. webpack loads none of them there, and
 Turbopack loads the middleware and the instrumentation hook but not the proxy.
+
+**One reads what a nested segment inherits**: a page or layout whose own `openGraph` carries no
+`images`, below a segment that sets one. Next.js replaces the object whole, so the page is shared
+without an image and nothing says so. `images: []` states that it is on purpose.
 
 The last four need the versions in play. **One is about rendering**: slots of one segment share a
 mode, so a static slot beside a dynamic one is not prerendered. **One is about a combination the

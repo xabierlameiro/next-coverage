@@ -1,4 +1,4 @@
-import type { ConstraintFinding } from "../collect/constraints.js";
+import type { ConstraintFinding, LostImage } from "../collect/constraints.js";
 
 /** One line about a contradicted constraint, worded once for every output that prints it. */
 export type Statement = {
@@ -14,6 +14,17 @@ function unread(count: number, one: string, many: string): readonly Statement[] 
   return [{ said: `${counted} could not be read, so this is what was legible` }];
 }
 
+/** What a file loses by replacing `openGraph`, worded to follow the file's name. */
+export function lostImageSentence(segment: LostImage): string {
+  const twitter =
+    segment.twitterKeepsImage === undefined
+      ? ""
+      : segment.twitterKeepsImage
+        ? "; the Twitter card keeps an image"
+        : ", and the Twitter card has none either";
+  return `sets openGraph without images, which drops the image from ${segment.image}${twitter}`;
+}
+
 /**
  * What each finding says: the setting or path, and what the framework does with it. Never that the
  * project is wrong, because it may be mid-migration or pinning a value on purpose, and which one it
@@ -21,6 +32,15 @@ function unread(count: number, one: string, many: string): readonly Statement[] 
  */
 export function constraintStatements(finding: ConstraintFinding): readonly Statement[] {
   switch (finding.kind) {
+    case "metadata-image-lost": {
+      const shown = finding.segments.slice(0, 6);
+      const rest = finding.segments.length - shown.length;
+      return [
+        ...shown.map((segment) => ({ subject: segment.file, said: lostImageSentence(segment) })),
+        ...(rest > 0 ? [{ said: `and ${rest} more` }] : []),
+        ...unread(finding.unread, "file", "files"),
+      ];
+    }
     case "restates-default":
       return [
         {

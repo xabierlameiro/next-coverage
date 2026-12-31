@@ -148,6 +148,25 @@ describe("findings on an API in use", () => {
     constraints: { note: "both", items: [removed, loop] },
   });
 
+  it("should dismiss a lost social image by the file that drops it, not by the one that sets it", () => {
+    const lost = constraint({
+      kind: "metadata-image-lost",
+      segments: ["app/a/page.tsx", "app/b/page.tsx"].map((file) => ({
+        file: `/project/${file}`,
+        image: "/project/app/layout.tsx",
+      })),
+      unread: 0,
+    });
+    const used = entry({ id: "functions/x", constraints: { note: "n", items: [lost] } });
+    const left = (file: string) =>
+      apply([used], [{ entry: used.id, files: [file], reason: "r" }]).entries[0]?.constraints
+        ?.items;
+    expect(left("app/a/page.tsx")).toMatchObject([
+      { segments: [{ file: "/project/app/b/page.tsx" }] },
+    ]);
+    expect(left("app/layout.tsx")).toEqual([lost]);
+  });
+
   it("should lose what sits in the named file and keep the rest", () => {
     const rule = { entry: BUSY.id, files: ["app/a/page.tsx"], reason: "r" };
     const result = apply([BUSY], [rule]);

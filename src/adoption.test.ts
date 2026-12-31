@@ -127,7 +127,7 @@ describe.skipIf(!FIXTURES.some(fixtureAvailable))("every referenced configuratio
       // The testing API has a page from 16.4 too, which adds the check that it is not on for
       // every build. Every release documents the proxy, which adds the check on where it sits.
       expect(result.constraintsChecked + result.constraintsUnread.length).toBe(
-        listsRemovals ? 18 : 16,
+        listsRemovals ? 19 : 17,
       );
     },
   );

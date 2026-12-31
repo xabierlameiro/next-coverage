@@ -26,6 +26,7 @@ import {
   type LintSuppressions,
   readLintSuppressions,
 } from "./jsx.js";
+import { type MetadataObject, metadataObjectsOf } from "./metadata-objects.js";
 import {
   declaredPackagesAt,
   packageGlobs,
@@ -375,6 +376,11 @@ export type SourceFileRecord = {
    * down here.
    */
   readonly socialImagePaths: readonly string[];
+  /**
+   * What the exported metadata says about its social images: one object for `metadata`, and one for
+   * each object `generateMetadata` can return. Empty where the file exports neither.
+   */
+  readonly metadataObjects: readonly MetadataObject[];
   readonly extendedFetchCalls: number;
   /** Bare identifiers this file calls. Recorded for future heuristics, never trusted alone. */
   readonly calledIdentifiers: ReadonlySet<string>;
@@ -1974,6 +1980,7 @@ function parseFile(
     readsRouteParamsInComponentOrHook,
     comparesPathnameToLiteral: comparesPathnameToLiteral(source),
     socialImagePaths: socialImagePathsOf(source),
+    metadataObjects: metadataObjectsOf(source, NAVIGATION_SIGNALS),
     jsxElements,
     lintSuppressions,
     ...(fileDirectives.includes(CLIENT_DIRECTIVE)

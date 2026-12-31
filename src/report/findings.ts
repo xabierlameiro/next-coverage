@@ -4,7 +4,7 @@ import type { Reason } from "../catalog/types.js";
 import type { ConstraintFinding } from "../collect/constraints.js";
 import { IMPORT_CHAIN } from "../collect/suppressions.js";
 import type { ClassifiedEntry, CoverageResult, SuppressedChannel } from "./classify.js";
-import { constraintStatements } from "./statements.js";
+import { constraintStatements, lostImageSentence } from "./statements.js";
 
 /**
  * A finding on its own, for an output that lists findings rather than entries. One per thing a
@@ -80,6 +80,8 @@ type Suggested = {
 
 /** The file each statement of a constraint is about; the configuration, for most. */
 function constraintFiles(finding: ConstraintFinding, index: number): readonly string[] {
+  // Each segment is a finding of its own, built where the others are.
+  if (finding.kind === "metadata-image-lost") return [];
   if (finding.kind === "slot-mode") return finding.staticSlots.map((slot) => slot.directory);
   if (finding.kind === "unprefixed-asset") {
     return [finding.assets[index]?.file ?? finding.source, finding.source];
@@ -95,6 +97,12 @@ function constraintFindings(finding: ConstraintFinding): readonly {
   readonly message: string;
   readonly cited: readonly string[];
 }[] {
+  if (finding.kind === "metadata-image-lost") {
+    return finding.segments.map((segment) => ({
+      message: `This file ${lostImageSentence(segment)}`,
+      cited: [segment.file, segment.image],
+    }));
+  }
   // Fixed in the segment rather than in the configuration, so each one is a finding of its own.
   if (finding.kind === "segment-config-removed") {
     return finding.segments.map((segment) => ({

@@ -140,8 +140,9 @@ function decoded(path: string): string {
   }
 }
 
-function isPattern(path: string): boolean {
-  return /\[[^/]+\]/.test(path);
+/** Whether a path holds a dynamic segment. Brackets are kept out of the name so it reads in one pass. */
+export function isPattern(path: string): boolean {
+  return /\[[^/[\]]+\]/.test(path);
 }
 
 function withoutTrailingSlash(path: string): string {

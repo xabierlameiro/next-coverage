@@ -1,5 +1,6 @@
 import type { ConstraintFinding, LostImage } from "../collect/constraints.js";
 import type { Declaration } from "../collect/ledger.js";
+import { isPattern } from "../collect/path-revalidation.js";
 
 /** One line about a contradicted constraint, worded once for every output that prints it. */
 export type Statement = {
@@ -22,7 +23,7 @@ function unread(count: number, one: string, many: string): readonly Statement[] 
 export function unmatchedSentence(declaration: Declaration): string | undefined {
   const { value, type, wouldMatch } = declaration;
   const parts = [
-    ...(type === undefined && /\[[^/]+\]/.test(value) ? ["the type is missing"] : []),
+    ...(type === undefined && isPattern(value) ? ["the type is missing"] : []),
     ...(!value.startsWith("/") && wouldMatch !== undefined ? ["the leading slash is missing"] : []),
     ...(wouldMatch === undefined ? [] : [`${wouldMatch.map(spelled).join(" or ")} would match`]),
   ];

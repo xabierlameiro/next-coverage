@@ -23,7 +23,7 @@ import {
   buildUnprefixedAssets,
 } from "./collect/constraints.js";
 import { buildContrast } from "./collect/contrast.js";
-import { placementOf } from "./collect/conventions.js";
+import { onlyTurbopack, placementOf } from "./collect/conventions.js";
 import { readFrameworkDefaults, readRenamedOptions } from "./collect/defaults.js";
 import { deriveSurface, documentsInstruction, readRemovedOptions } from "./collect/docs.js";
 import { buildGraph } from "./collect/graph.js";
@@ -207,6 +207,7 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
   const offLevel = buildOffLevelFiles(
     placement,
     new Set(catalog.entries.map((entry) => entry.surface.id)),
+    onlyTurbopack(project.bundlers) ? sources : undefined,
   );
   // Pages and layouts whose own `openGraph` drops the image a segment above them set.
   const lostImages = buildMetadataInheritance(
@@ -311,7 +312,10 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
     buildLedger(sources, tree, project),
     // The directive examination is observed rather than proven, so the preset decides whether it
     // runs at all: a channel withheld by not running cannot report a file it never looked at.
-    buildBoundary(sources, graph, { examineDirectives: preset === "strict" }),
+    buildBoundary(sources, graph, {
+      examineDirectives: preset === "strict",
+      onlyTurbopack: onlyTurbopack(project.bundlers),
+    }),
     constraints,
     contrast,
     weights,

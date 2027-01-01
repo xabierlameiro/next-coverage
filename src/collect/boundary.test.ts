@@ -256,3 +256,173 @@ describe("a directive that exists to render an imported component", () => {
     ]);
   });
 });
+
+/**
+ * Each case built on 16.2.0 and 16.5.3 with Turbopack, the package declaring `sideEffects`.
+ * fderuiter/wedding_website is where it came from: five modules reported, and the site is live.
+ */
+describe("leaks a Turbopack build leaves out", () => {
+  const SESSION = {
+    "lib/session.ts":
+      "import { cookies } from 'next/headers'\nexport const session = () => cookies()\n",
+    "lib/schema.ts": "export const schema = 1\nexport type Shape = string\n",
+  };
+  function leaksIn(
+    files: Record<string, string>,
+    options: { readonly sideEffects?: unknown; readonly onlyTurbopack?: boolean } = {},
+  ): readonly (readonly string[])[] {
+    const { sideEffects = ["*.css", "**/*.css"], onlyTurbopack = true } = options;
+    const root = syntheticProject({
+      "package.json": JSON.stringify({ sideEffects }),
+      ...SESSION,
+      ...files,
+    });
+    const index = scanSources(root);
+    return buildBoundary(index, buildGraph(index), { onlyTurbopack }).leaks.map(({ chain }) =>
+      chain.map((path) => path.slice(root.length + 1)),
+    );
+  }
+  const asking = (what: string, from = "./lib") =>
+    `${CLIENT}import { ${what} } from '${from}'\nexport const A = () => ${what.split(" ").at(-1)}\n`;
+
+  it.each([
+    ["by name", "export { schema } from './schema'\nexport { session } from './session'\n"],
+    [
+      "imported first",
+      "import { schema } from './schema'\nimport { session } from './session'\nexport { schema, session }\n",
+    ],
+    ["through a star", "export * from './schema'\nexport { session } from './session'\n"],
+    ["by name beside a star", "export { schema } from './schema'\nexport * from './session'\n"],
+    ["beside a bare import", "import './session'\nexport { schema } from './schema'\n"],
+    ["defined in the barrel", "export const schema = 1\nexport { session } from './session'\n"],
+  ])("should leave out what a barrel re-exports beside the name asked for, %s", (_, barrel) => {
+    expect(leaksIn({ "a.tsx": asking("schema"), "lib/index.ts": barrel })).toEqual([]);
+  });
+
+  it("should follow a renamed export and a barrel of barrels", () => {
+    expect(
+      leaksIn({
+        "a.tsx": asking("other"),
+        "lib/index.ts": "export * from './named'\n",
+        "lib/named.ts":
+          "export { schema as other } from './schema'\nexport { session } from './session'\n",
+      }),
+    ).toEqual([]);
+  });
+
+  it("should not follow a name the barrel exports as a type", () => {
+    expect(
+      leaksIn({
+        "a.tsx": `${CLIENT}import { schema, Session } from './lib'\nexport const A = (s: Session) => schema\n`,
+        "lib/index.ts":
+          "export { schema } from './schema'\nexport type { Session } from './session'\n",
+      }),
+    ).toEqual([]);
+  });
+
+  it("should report the name that is taken, with the barrel in the chain", () => {
+    expect(
+      leaksIn({
+        "a.tsx": asking("session"),
+        "lib/index.ts": "export { schema } from './schema'\nexport { session } from './session'\n",
+      }),
+    ).toEqual([["a.tsx", "lib/index.ts", "lib/session.ts"]]);
+  });
+
+  it("should report a star the name has to be looked for in", () => {
+    expect(
+      leaksIn({
+        "a.tsx": asking("schema"),
+        "lib/index.ts": "export * from './schema'\nexport * from './session'\n",
+      }),
+    ).toEqual([["a.tsx", "lib/index.ts", "lib/session.ts"]]);
+  });
+
+  it("should not follow what a star opened for a name imports", () => {
+    expect(
+      leaksIn({
+        "a.tsx": asking("schema"),
+        "lib/index.ts": "export * from './service'\nexport * from './schema'\n",
+        "lib/service.ts":
+          "import { session } from './session'\nexport const service = () => session()\n",
+      }),
+    ).toEqual([]);
+  });
+
+  it("should look through a star inside a star", () => {
+    expect(
+      leaksIn({
+        "a.tsx": asking("schema"),
+        "lib/index.ts": "export * from './schema'\nexport * from './inner'\n",
+        "lib/inner.ts": "export * from './session'\n",
+      }),
+    ).toEqual([["a.tsx", "lib/index.ts", "lib/inner.ts", "lib/session.ts"]]);
+  });
+
+  it("should report a barrel that imports a server module itself", () => {
+    expect(
+      leaksIn({
+        "a.tsx": asking("schema"),
+        "lib/index.ts":
+          "import { cookies } from 'next/headers'\nexport const own = () => cookies()\nexport { schema } from './schema'\n",
+      }),
+    ).toEqual([["a.tsx", "lib/index.ts"]]);
+  });
+
+  it("should follow every star where none is seen to define the name", () => {
+    expect(
+      leaksIn({
+        "a.tsx": asking("Service"),
+        "lib/index.ts": "export * from './service'\nexport * from './schema'\n",
+        "lib/service.ts":
+          "import { session } from './session'\nexport class Service { run = () => session() }\n",
+      }),
+    ).toEqual([["a.tsx", "lib/index.ts", "lib/service.ts", "lib/session.ts"]]);
+  });
+
+  it("should report what the barrel's own code imports", () => {
+    expect(
+      leaksIn({
+        "a.tsx": asking("other"),
+        "lib/index.ts":
+          "import { session } from './session'\nexport const own = () => session()\nexport const other = 2\n",
+      }),
+    ).toEqual([["a.tsx", "lib/index.ts", "lib/session.ts"]]);
+  });
+
+  it("should report a barrel loaded with import()", () => {
+    expect(
+      leaksIn({
+        "a.tsx": `${CLIENT}export const A = () => import('./lib').then((m) => m.schema)\n`,
+        "lib/index.ts": "export { schema } from './schema'\nexport { session } from './session'\n",
+      }),
+    ).toEqual([["a.tsx", "lib/index.ts", "lib/session.ts"]]);
+  });
+
+  it("should end on barrels that go round in a circle", () => {
+    expect(
+      leaksIn({
+        "a.tsx": asking("missing"),
+        "lib/index.ts": "export * from './other'\n",
+        "lib/other.ts": "export * from './index'\n",
+      }),
+    ).toEqual([]);
+  });
+
+  const NAMED = {
+    "a.tsx": asking("schema"),
+    "lib/index.ts": "export { schema } from './schema'\nexport { session } from './session'\n",
+  };
+  it.each([
+    ["nothing declares side effects", { sideEffects: null }],
+    ["the barrel is declared to have them", { sideEffects: ["./lib/index.ts"] }],
+    ["the declaration is in a form not read", { sideEffects: ["lib/{index,a}.ts"] }],
+    ["webpack may build the project", { onlyTurbopack: false }],
+  ])("should keep reporting where %s", (_, options) => {
+    expect(leaksIn(NAMED, options)).toEqual([["a.tsx", "lib/index.ts", "lib/session.ts"]]);
+  });
+
+  it("should read a package that declares no side effects at all", () => {
+    expect(leaksIn(NAMED, { sideEffects: false })).toEqual([]);
+  });
+});

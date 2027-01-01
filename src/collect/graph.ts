@@ -40,7 +40,7 @@ export type ModuleGraph = {
  * An import naming no bindings enumerates nothing to check: a namespace or side-effect import
  * keeps its edge.
  */
-function bringsOnlyTypes(
+export function bringsOnlyTypes(
   file: SourceFileRecord,
   specifier: string,
   target: SourceFileRecord,

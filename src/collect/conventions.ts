@@ -278,6 +278,13 @@ export function placementOf(project: {
   };
 }
 
+/** Whether Turbopack is the one bundler the project's scripts run, so webpack never reads it. */
+export function onlyTurbopack(bundlers: Resolved<ReadonlySet<string>>): boolean {
+  return (
+    buildsWithTurbopack(bundlers) && bundlers.status === "resolved" && bundlers.value.size === 1
+  );
+}
+
 /** Whether the project's scripts build with Turbopack, which is what reads some files off level. */
 export function buildsWithTurbopack(bundlers: Resolved<ReadonlySet<string>>): boolean {
   return bundlers.status === "resolved" && bundlers.value.has("turbopack");

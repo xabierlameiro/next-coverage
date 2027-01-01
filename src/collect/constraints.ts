@@ -295,6 +295,11 @@ export type OffLevelFileFinding = {
   readonly readByTurbopack: boolean;
   /** Another file of the same kind, in the place the pages give. */
   readonly beside?: string;
+  /**
+   * Nothing is lost in the builds this project makes: its scripts run Turbopack alone, which loads
+   * the file, and a file at the level is one this one imports. Only a move to webpack changes it.
+   */
+  readonly loadedAnyway?: true;
 };
 
 /** A file whose own `openGraph` replaces one that carried an image. */
@@ -1865,6 +1870,8 @@ export const OFF_LEVEL_ENTRIES: Readonly<Record<EntryFileKind, string>> = {
 export function buildOffLevelFiles(
   placement: EntryPlacement,
   entries: ReadonlySet<string>,
+  /** Given where the project's scripts run Turbopack and nothing else. */
+  turbopackSources?: SourceIndex,
 ): { readonly findings: readonly OffLevelFileFinding[]; readonly checked: number } {
   const documented = (kind: EntryFileKind) => entries.has(OFF_LEVEL_ENTRIES[kind]);
   if (!(Object.keys(OFF_LEVEL_ENTRIES) as EntryFileKind[]).some(documented)) {
@@ -1880,15 +1887,27 @@ export function buildOffLevelFiles(
     .filter((candidate) => existsSync(candidate.path))
     .map((candidate): OffLevelFileFinding => {
       const beside = atLevel(candidate.kind);
+      // Off a level under the root is the root, which Turbopack prefers.
+      const readByTurbopack =
+        beside === undefined ? candidate.readByTurbopack : placement.level.length > 0;
+      const callsBeside = turbopackSources?.byPath
+        .get(candidate.path)
+        ?.moduleReferences.some(
+          ({ resolution, typeOnly, erased }) =>
+            !typeOnly && !erased && resolution.kind === "internal" && resolution.path === beside,
+        );
+      const loadedAnyway =
+        turbopackSources !== undefined &&
+        readByTurbopack &&
+        (beside === undefined || callsBeside === true);
       return {
         kind: "off-level-file",
         entry: OFF_LEVEL_ENTRIES[candidate.kind],
         source: candidate.path,
         level: placement.level.join("/"),
-        // Off a level under the root is the root, which Turbopack prefers.
-        readByTurbopack:
-          beside === undefined ? candidate.readByTurbopack : placement.level.length > 0,
+        readByTurbopack,
         ...(beside === undefined ? {} : { beside }),
+        ...(loadedAnyway ? { loadedAnyway } : {}),
       };
     });
   return { findings, checked: 1 };

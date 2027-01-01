@@ -6,6 +6,7 @@ import {
   rendersAnImportedClientComponent,
 } from "./graph.js";
 import type { ModuleReference, SourceIndex } from "./sources.js";
+import { turbopackClientReach } from "./turbopack-reach.js";
 
 /**
  * Modules that only exist on the server. `server-only` is the declared barrier; the framework's
@@ -73,21 +74,27 @@ export const EMPTY_BOUNDARY: BoundaryReport = {
 
 /**
  * Reads the closure for modules importing something the server alone provides. A leak is the edge
- * that was observed, not a claim about the build: a bundler may still shake that edge out.
+ * that was observed, not a claim about the build: a bundler may still shake that edge out. The one
+ * case read is Turbopack's, for a project whose scripts run nothing else.
  */
 export function buildBoundary(
   index: SourceIndex,
   graph: ModuleGraph,
-  options: { readonly examineDirectives?: boolean } = {},
+  options: { readonly examineDirectives?: boolean; readonly onlyTurbopack?: boolean } = {},
 ): BoundaryReport {
   const leaks: BoundaryLeak[] = [];
+  const shipped = options.onlyTurbopack === true ? turbopackClientReach(index, graph) : undefined;
 
-  for (const path of graph.clientClosure) {
+  for (const path of shipped?.keys() ?? graph.clientClosure) {
     const file = index.byPath.get(path);
     if (!file) continue;
     for (const reference of file.moduleReferences) {
       if (reference.typeOnly || !onlyServerHas(reference)) continue;
-      leaks.push({ module: path, specifier: reference.specifier, chain: chainTo(graph, path) });
+      leaks.push({
+        module: path,
+        specifier: reference.specifier,
+        chain: shipped?.get(path) ?? chainTo(graph, path),
+      });
     }
   }
   leaks.sort((a, b) => {

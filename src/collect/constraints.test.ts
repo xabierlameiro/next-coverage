@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fixtureRoot } from "../../test-support/corpus.js";
+import { levelOf } from "../report/levels.js";
 import type { Resolved } from "../types.js";
 import { DEFAULT_PAGE_EXTENSIONS, resolved, unresolved } from "../types.js";
 import type { NextConfigSource } from "./config.js";
@@ -2817,6 +2818,53 @@ describe("files the framework loads on its own, kept where the pages do not plac
       { source: join(root, "instrumentation.ts"), readByTurbopack: true },
     ]);
     expect(findings[1]).not.toHaveProperty("beside");
+  });
+
+  describe("in a project that only runs Turbopack", () => {
+    const offLevelOf = (files: Record<string, string>) => {
+      const root = rootWith([]);
+      for (const [file, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(root, file)), { recursive: true });
+        writeFileSync(join(root, file), text);
+      }
+      const { findings } = buildOffLevelFiles(
+        placed(root, undefined, ["src"], true),
+        ENTRIES,
+        scanSources(root),
+      );
+      return findings.map((finding) => levelOf({ channel: "constraints", finding }));
+    };
+
+    /** 0xarchit/portfolio: the root middleware answers on the live site. */
+    it("should only note a file Turbopack loads where it is", () => {
+      expect(offLevelOf({ "middleware.ts": "export function middleware() {}\n" })).toEqual([
+        "note",
+      ]);
+    });
+
+    it("should only note a root file that calls the one at the level", () => {
+      expect(
+        offLevelOf({
+          "proxy.ts":
+            "import { proxy as inner } from './src/proxy'\nexport const proxy = () => inner()\n",
+          "src/proxy.ts": "export function proxy() {}\n",
+        }),
+      ).toEqual(["note"]);
+    });
+
+    /** mahmoud-elgammal/bypass-nextjs-boilerplate: the hook in `src` never runs. */
+    it("should warn where the file at the level is left unread", () => {
+      expect(
+        offLevelOf({
+          "instrumentation.ts": "export function register() {}\n",
+          "src/instrumentation.ts": "export function register() {}\n",
+        }),
+      ).toEqual(["warning"]);
+    });
+
+    it("should warn of a proxy Turbopack does not load either", () => {
+      expect(offLevelOf({ "proxy.ts": "export function proxy() {}\n" })).toEqual(["warning"]);
+    });
   });
 
   it("should say neither loads the one in src where the root app has its own", () => {

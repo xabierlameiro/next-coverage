@@ -30,7 +30,10 @@ export function levelOf(found: Found): Level {
   switch (found.channel) {
     case "constraints":
       // Restating a default changes nothing the framework does, so there is nothing to warn of.
-      return found.finding.kind === "restates-default" ? "note" : "warning";
+      if (found.finding.kind === "restates-default") return "note";
+      // Turbopack loads the file where it is and nothing else builds the project.
+      if (found.finding.kind === "off-level-file" && found.finding.loadedAnyway) return "note";
+      return "warning";
     case "unmatched":
       // Only a path says what its miss leaves stale. A package the project does not have leaves the
       // build as it was, and a tag with no counterpart is mostly data left to expire: of 30 judged in

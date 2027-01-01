@@ -167,6 +167,22 @@ describe("findings on an API in use", () => {
     expect(left("app/layout.tsx")).toEqual([lost]);
   });
 
+  it("should dismiss the unawaited props of the named file only", () => {
+    const reads = [{ prop: "params" as const, member: "id", line: 1 }];
+    const files = ["app/a/route.ts", "app/b/route.ts"].map((file) => ({
+      file: `/project/${file}`,
+      reads,
+    }));
+    const used = entry({
+      id: "file-conventions/route",
+      constraints: { note: "n", items: [constraint({ kind: "unawaited-prop", files })] },
+    });
+    const result = apply([used], [{ entry: used.id, files: ["app/a/route.ts"], reason: "r" }]);
+    expect(result.entries[0]?.constraints?.items).toMatchObject([
+      { files: [{ file: "/project/app/b/route.ts" }] },
+    ]);
+  });
+
   it("should lose what sits in the named file and keep the rest", () => {
     const rule = { entry: BUSY.id, files: ["app/a/page.tsx"], reason: "r" };
     const result = apply([BUSY], [rule]);

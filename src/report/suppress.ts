@@ -62,6 +62,10 @@ function remainingConstraint(
     const segments = finding.segments.filter((segment) => !hidden(segment.file));
     return segments.length === 0 ? undefined : { ...finding, segments };
   }
+  if (finding.kind === "unawaited-prop") {
+    const files = finding.files.filter((each) => !hidden(each.file));
+    return files.length === 0 ? undefined : { ...finding, files };
+  }
   if (hidden(finding.kind === "slot-mode" ? finding.segment : finding.source)) return undefined;
   switch (finding.kind) {
     case "intercepted-route": {

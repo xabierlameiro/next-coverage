@@ -190,6 +190,38 @@ describe("listing findings one by one", () => {
     expect(found[1]?.message).toContain("the Twitter card has none either");
   });
 
+  it("should give each file reading an unawaited prop a warning naming each member once", () => {
+    const read = (member: string, line: number, prop: "params" | "searchParams" = "params") => ({
+      prop,
+      member,
+      line,
+    });
+    const files = [
+      { file: "app/a/route.ts", reads: [read("id", 4), read("id", 9)] },
+      {
+        file: "app/b/route.ts",
+        reads: [
+          read("a", 1),
+          read("q", 2, "searchParams"),
+          ...["b", "c", "d"].map((m) => read(m, 3)),
+        ],
+      },
+    ];
+    const used = entry({
+      id: "file-conventions/route",
+      constraints: { note: "n", items: [constraint({ kind: "unawaited-prop", files })] },
+    });
+    const found = listFindings(resultOf([used]), RUN);
+    expect(found.map(({ level, message }) => [level, message])).toEqual([
+      ["warning", "This file reads params.id (line 4) without awaiting params, so it is undefined"],
+      [
+        "warning",
+        "This file reads params.a (line 1), searchParams.q (line 2), params.b (line 3), params.c (line 3) and 1 more without awaiting params or searchParams, so they are undefined",
+      ],
+    ]);
+    expect(found[0]?.files).toEqual(["apps/web/app/a/route.ts"]);
+  });
+
   it("should take the level of a revalidated path from what it can leave stale", () => {
     const path = (level: "warning" | "note") => ({
       value: "/blog/[slug]",

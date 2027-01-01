@@ -31,6 +31,7 @@ import { buildLedger } from "./collect/ledger.js";
 import { buildMetadataInheritance } from "./collect/metadata-inheritance.js";
 import { EMPTY_JOIN, joinRoutes, readBuildOutput, unavailableReason } from "./collect/output.js";
 import { discoverProject } from "./collect/project.js";
+import { buildRequestProps } from "./collect/request-props.js";
 import { buildRouteTree } from "./collect/routes.js";
 import type { SourceIndex } from "./collect/sources.js";
 import { scanSources } from "./collect/sources.js";
@@ -213,8 +214,15 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
     sources,
     new Set(catalog.entries.map((entry) => entry.surface.id)),
   );
+  // Members of `params` and `searchParams` read while they are still promises.
+  const requestProps = buildRequestProps(
+    tree,
+    sources,
+    new Set(catalog.entries.map((entry) => entry.surface.id)),
+  );
   const constraints = {
     findings: [
+      ...requestProps.findings,
       ...lostImages.findings,
       ...offLevel.findings,
       ...exposed.findings,
@@ -245,7 +253,8 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
       renamed.checked +
       exposed.checked +
       offLevel.checked +
-      lostImages.checked,
+      lostImages.checked +
+      requestProps.checked,
     // Defaults the comparison walked past for having no entry to report against. Stated rather
     // than dropped: the checked figure alone describes a narrower walk than the one that ran.
     withoutEntry: restatements.withoutEntry + renamed.withoutEntry,

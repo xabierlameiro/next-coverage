@@ -1965,6 +1965,30 @@ describe("a social image lost by nested metadata", () => {
   });
 });
 
+describe("route props read without await", () => {
+  it("should list six files and count the rest", () => {
+    const files = Array.from({ length: 8 }, (_, index) => ({
+      file: `app/${index}/page.tsx`,
+      reads: [{ prop: "params" as const, member: "slug", line: 3 }],
+    }));
+    const [entry] = RESULT.entries;
+    if (entry === undefined) throw new Error("expected an entry");
+    const constraints = {
+      note: "params are promises",
+      items: [{ kind: "unawaited-prop" as const, entry: "file-conventions/page", files }],
+    };
+    const output = renderReport(
+      { ...RESULT, constraintsContradicted: 1, entries: [{ ...entry, constraints }] },
+      OPTIONS,
+    );
+    expect(output).toContain(
+      "app/5/page.tsx reads params.slug (line 3) without awaiting params, so it is undefined",
+    );
+    expect(output).not.toContain("app/6/page.tsx");
+    expect(output).toContain("and 2 more");
+  });
+});
+
 describe("a redirect to its own source", () => {
   const WITH_LOOP = {
     ...RESULT,

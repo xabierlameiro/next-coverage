@@ -37,6 +37,7 @@ const SPELLED: Readonly<Record<string, number>> = {
   seventeen: 17,
   eighteen: 18,
   nineteen: 19,
+  twenty: 20,
 };
 
 /** A misspelled word fails rather than parsing as nothing, which is why the map is explicit. */
@@ -73,8 +74,11 @@ describe("the figures the README states about constraints", () => {
     const inherited = spelled(
       /\*\*(\w+) reads? what a nested segment inherits\*\*/.exec(README)?.[1],
     );
+    const handed = spelled(
+      /\*\*(\w+) reads? what Next\.js hands your exports\*\*/.exec(README)?.[1],
+    );
     const versioned = spelled(/The last (\w+) need the versions in play/.exec(README)?.[1]);
-    for (const part of [total, defaults, configuration, placement, inherited, versioned]) {
+    for (const part of [total, defaults, configuration, placement, inherited, handed, versioned]) {
       expect(part).toBeDefined();
     }
     expect(
@@ -82,6 +86,7 @@ describe("the figures the README states about constraints", () => {
         (configuration ?? 0) +
         (placement ?? 0) +
         (inherited ?? 0) +
+        (handed ?? 0) +
         (versioned ?? 0),
     ).toBe(total);
   });

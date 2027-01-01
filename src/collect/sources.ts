@@ -41,6 +41,7 @@ import {
   type ModuleResolution,
   type Resolver,
 } from "./resolve.js";
+import { type UnawaitedRead, unawaitedReadsOf } from "./unawaited-props.js";
 
 export type { CallArgument, CallRecord } from "./calls.js";
 export type { ClientDirectiveReasons } from "./client-reasons.js";
@@ -383,6 +384,8 @@ export type SourceFileRecord = {
    * each object `generateMetadata` can return. Empty where the file exports neither.
    */
   readonly metadataObjects: readonly MetadataObject[];
+  /** Members read off `params` or `searchParams` in an export Next.js hands them to as promises. */
+  readonly unawaitedReads: readonly UnawaitedRead[];
   readonly extendedFetchCalls: number;
   /** Bare identifiers this file calls. Recorded for future heuristics, never trusted alone. */
   readonly calledIdentifiers: ReadonlySet<string>;
@@ -2013,6 +2016,7 @@ function parseFile(
     comparesPathnameToLiteral: comparesPathnameToLiteral(source),
     socialImagePaths: socialImagePathsOf(source),
     metadataObjects: metadataObjectsOf(source, NAVIGATION_SIGNALS),
+    unawaitedReads: unawaitedReadsOf(source),
     jsxElements,
     lintSuppressions,
     ...(fileDirectives.includes(CLIENT_DIRECTIVE)

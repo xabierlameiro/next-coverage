@@ -470,6 +470,8 @@ function directivesWithoutReasonFor(id: string, boundary: BoundaryReport) {
  * under that entry rather than in a channel of its own with no context.
  */
 const CONSTRAINT_NOTES = {
+  "unawaited-prop":
+    "params and searchParams are promises, so a member read before awaiting them is undefined, and a production server does not log it",
   "metadata-image-lost":
     "nested metadata replaces openGraph whole, so these files drop the social image set above them",
   "off-level-file":
@@ -716,55 +718,63 @@ export function classify(
         : {
             note: foundConstraints.note,
             items: foundConstraints.items.map((finding) =>
-              finding.kind === "metadata-image-lost"
+              finding.kind === "unawaited-prop"
                 ? {
                     ...finding,
-                    segments: finding.segments.map((segment) => ({
-                      ...segment,
-                      file: relativeTo(root, segment.file),
-                      image: relativeTo(root, segment.image),
+                    files: finding.files.map((each) => ({
+                      ...each,
+                      file: relativeTo(root, each.file),
                     })),
                   }
-                : finding.kind === "slot-mode"
+                : finding.kind === "metadata-image-lost"
                   ? {
                       ...finding,
-                      segment: relativeTo(root, finding.segment),
-                      staticSlots: finding.staticSlots.map((slot) => ({
-                        ...slot,
-                        directory: relativeTo(root, slot.directory),
+                      segments: finding.segments.map((segment) => ({
+                        ...segment,
+                        file: relativeTo(root, segment.file),
+                        image: relativeTo(root, segment.image),
                       })),
-                      // The chain keeps its order: it is the path a reader follows, not a set.
-                      causeChain: finding.causeChain.map((path) => relativeTo(root, path)),
                     }
-                  : finding.kind === "intercepted-route"
+                  : finding.kind === "slot-mode"
                     ? {
                         ...finding,
-                        source: relativeTo(root, finding.source),
-                        // The pattern is a URL and stays as written; the file it names is a path.
-                        routes: finding.routes.map((route) => ({
-                          ...route,
-                          serves: relativeTo(root, route.serves),
+                        segment: relativeTo(root, finding.segment),
+                        staticSlots: finding.staticSlots.map((slot) => ({
+                          ...slot,
+                          directory: relativeTo(root, slot.directory),
                         })),
+                        // The chain keeps its order: it is the path a reader follows, not a set.
+                        causeChain: finding.causeChain.map((path) => relativeTo(root, path)),
                       }
-                    : finding.kind === "unprefixed-asset"
+                    : finding.kind === "intercepted-route"
                       ? {
                           ...finding,
                           source: relativeTo(root, finding.source),
-                          assets: finding.assets.map((asset) => ({
-                            ...asset,
-                            file: relativeTo(root, asset.file),
+                          // The pattern is a URL and stays as written; the file it names is a path.
+                          routes: finding.routes.map((route) => ({
+                            ...route,
+                            serves: relativeTo(root, route.serves),
                           })),
                         }
-                      : finding.kind === "segment-config-removed"
+                      : finding.kind === "unprefixed-asset"
                         ? {
                             ...finding,
                             source: relativeTo(root, finding.source),
-                            segments: finding.segments.map((segment) => ({
-                              ...segment,
-                              file: relativeTo(root, segment.file),
+                            assets: finding.assets.map((asset) => ({
+                              ...asset,
+                              file: relativeTo(root, asset.file),
                             })),
                           }
-                        : { ...finding, source: relativeTo(root, finding.source) },
+                        : finding.kind === "segment-config-removed"
+                          ? {
+                              ...finding,
+                              source: relativeTo(root, finding.source),
+                              segments: finding.segments.map((segment) => ({
+                                ...segment,
+                                file: relativeTo(root, segment.file),
+                              })),
+                            }
+                          : { ...finding, source: relativeTo(root, finding.source) },
             ),
           };
     const base = {

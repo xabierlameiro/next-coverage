@@ -150,8 +150,73 @@ The two wrong cases:
 | YashM20/devfolio `components/link` | `/vcard` is a route handler serving a download, not a page |
 | DreambaseAI/skillsdocs `use-cache` | the cited `fetch` calls run inside `use cache` functions and are left uncached on purpose |
 
+## Warnings on projects nobody had analysed
+
+What a warning is worth, and how many projects hold a failure Next.js says nothing about. Run on
+1 January 2027 with the code at `f5c0205`, over two samples of public projects none of the audits
+above used:
+
+- Sample *c*, `projects-c.json`: 100 projects, 91 on the App Router. The social image and route prop
+  checks were written from what was found here, so it says how common the failures are and not how
+  good the checks are. Analysed against Next.js 16.5.3 whatever version each one installs.
+- Sample *d*, `projects-d.json`: 71 projects, 67 on the App Router, first analysed after the checks
+  were finished. Each against the version in its lockfile, 16.2 to 16.5, with no other dependency
+  installed.
+
+`ledger-warnings.json` has a row for each warning the default report prints on them, grouped by
+project and subject, so twenty pages with the same omission are one row. It records whether the
+statement is true, whether a visitor or the maintainer can see the effect, and whether it is worth
+fixing.
+
+| sample | analysed | with a failure worth fixing |
+| --- | ---: | ---: |
+| c | 91 | 13 (14%) |
+| d | 67 | 7 (10%) |
+| **both** | 158 | 20 (13%) |
+
+| failure | c | d |
+| --- | ---: | ---: |
+| a page loses the social image set above it | 11 | 4 |
+| a route prop read without `await` | 1 | 1 |
+| a `proxy` or `instrumentation` file the build never loads | 0 | 2 |
+| a `revalidatePath` in a webhook that refreshes nothing | 1 | 0 |
+
+A first count on sample *c*, made with throwaway scripts before the checks existed, gave 10 projects:
+the scripts saw 7 of the 11 that lose an image. One failure found then is still not reported, a
+payment button hidden because a client component reads a server variable. It is in one of the 13.
+
+### Which warnings hold
+
+| warning | sample | rows | true | visible effect |
+| --- | --- | ---: | ---: | ---: |
+| social image lost | d | 4 | 4 | 4 |
+| route prop without `await` | d | 1 | 1 | 1 |
+| `proxy` or `instrumentation` out of place | d | 4 | 3 | 2 |
+| cache tag with no counterpart | d | 25 | 21 | 4 |
+| `revalidatePath` that matches nothing | c | 2 | 2 | 1 |
+| cache tag with no counterpart | c | 5 | 5 | 0 |
+| server module on the client side | c | 1 | 0 | 0 |
+
+A check is a warning only where 95% of its hits are true and half have a visible effect, on projects
+it was not written from. The social image and the route props pass, the second on a single hit.
+`revalidatePath` drew no warning on sample *d*, so there it is unmeasured. Cache tags fail both
+figures: most of the unmatched ones are left to expire on purpose, or name data nothing caches.
+
+The six false rows, from three causes:
+
+| case | what the tool missed |
+| --- | --- |
+| vomatt/vomatt-web, four tags | they are set in `next.tags` on a call to the project's own wrapper around `fetch` |
+| ngc-shj/passwd-sso `proxy.ts` | with a second one in `src/`, Turbopack does load the file at the root |
+| javaistic/javaistic `next/cache` | the client file imports only `unstable_cache`, which Next.js allows there |
+
+The second was settled by building a small app on 16.5.3 with both bundlers.
+
 ## Limits
 
 - Sample *a* is mature and well maintained. Sample *b* is younger but small: twelve projects.
 - The readers were told to prefer `marginal` or `dismiss` when unsure.
-- One reading per case. Re-read cases agreed with the reader.
+- One reading per case. In samples *a* and *b* the re-read cases agreed with the reader. In *c* and
+  *d* two of the 20 re-read rows were corrected, and the row says so.
+- Samples *c* and *d* were judged from the code. No project was built or run.
+- On sample *d* only what the tool printed was read, so the failures it misses there are not counted.

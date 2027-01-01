@@ -45,10 +45,12 @@ Behind that, every Next.js API lands in one of three buckets, which `--inventory
 | **Would apply** | It does not appear, but a detectable condition in your code makes it relevant. Reported with what was seen, what adopting it buys, and the page that documents it. |
 | **Not applicable** | Ruled out by an explicit signal. Silenced, but still visible. |
 
-On 24 real projects ([`corpus/value/`](corpus/value/README.md)) the findings worth acting on were
-about configuration as it stands: three proxy, middleware or instrumentation files Next.js never
-loaded, and a cache tag nothing refreshed, with none of 27 configuration findings wrong. Suggestions
-were adopted far less often, 4 of 130, so the default preset holds back the kinds nobody adopted.
+On 158 public projects ([`corpus/value/`](corpus/value/README.md)), 20 held a failure worth fixing:
+15 lost the social image on some page, 2 read a route prop without `await`, 2 had a `proxy` or
+`instrumentation` file the build never loads, and 1 had a webhook that refreshed nothing. Warnings
+about cache tags are the weakest: 4 of 30 had an effect anyone could see. Suggestions are adopted
+far less often, 4 of 130 on 24 other projects, so the default preset holds back the kinds nobody
+adopted.
 
 ## Requirements
 

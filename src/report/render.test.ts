@@ -1286,6 +1286,104 @@ describe("the findings view", () => {
       expect(output).not.toContain("app/a.ts");
     });
 
+    it("should print the warnings first, then the notes, then what would apply", () => {
+      const used = (id: string, more: Partial<typeof BARE>) => ({
+        ...BARE,
+        id,
+        title: id,
+        ...more,
+      });
+      const contradicted = (option: string) => ({
+        kind: "redirect-loop" as const,
+        entry: "e",
+        option,
+        rules: [{ source: "/a", destination: "/a" }],
+        source: "next.config.ts",
+        unread: 0,
+      });
+      const result: CoverageResult = {
+        ...RESULT,
+        entries: [
+          WOULD_APPLY,
+          used("leftovers", {
+            unmatched: {
+              note: "n",
+              option: "serverExternalPackages",
+              declarations: [{ value: "ssh2", files: ["next.config.ts"] }],
+            },
+          }),
+          used("mixed", {
+            unmatched: {
+              note: "paths",
+              declarations: [
+                { value: "/quiet", files: ["a.ts"], level: "note" },
+                { value: "/stale", files: ["b.ts"], level: "warning" },
+              ],
+            },
+            constraints: { note: "loops", items: [contradicted("redirects")] },
+            alsoWouldApply: { evidence: ["c.tsx"], gain: "gains" },
+          }),
+        ],
+        removedOptions: [
+          {
+            option: "swcMinify",
+            removedIn: "15",
+            migration: "delete it",
+            source: "next.config.ts",
+          },
+        ],
+      };
+      const output = renderFindings(result, OPTIONS);
+      const places = [
+        "Warnings (2)",
+        "/stale",
+        "swcMinify is set",
+        "Notes (2)",
+        "serverExternalPackages names 1 package the manifest does not declare: ssh2",
+        "/quiet",
+        "Would apply (2)",
+        "default.js",
+        "also applies in 1 more",
+        "Build contrast",
+      ].map((text) => output.indexOf(text));
+      expect(places).not.toContain(-1);
+      expect(places).toEqual([...places].sort((a, b) => a - b));
+      for (const once of ["/stale", "/quiet", "swcMinify", "ssh2", "loops"]) {
+        expect(output.split(once)).toHaveLength(2);
+      }
+    });
+
+    it("should put a route the build recorded otherwise before the notes", () => {
+      const contrast = {
+        ...RESULT.contrast,
+        buildId: "b1",
+        checked: 1,
+        findings: [
+          {
+            claim: "c",
+            route: "/news",
+            source: "app/news/page.tsx",
+            expected: "static",
+            recorded: "dynamic",
+          },
+        ],
+      } as unknown as CoverageResult["contrast"];
+      const output = renderFindings({ ...RESULT, contrast }, OPTIONS);
+      expect(output.indexOf("/news")).toBeLessThan(output.indexOf("Would apply"));
+    });
+
+    it("should list a warning before the notes it would be counted among", () => {
+      const declarations = Array.from({ length: 8 }, (_, index) => ({
+        value: `/p${index}`,
+        files: ["a.ts"],
+        level: index === 7 ? ("warning" as const) : ("note" as const),
+      }));
+      const entry = { ...BARE, unmatched: { note: "n", declarations } };
+      const output = renderReport({ ...RESULT, entries: [entry] }, OPTIONS);
+      expect(output).toContain("/p7 ");
+      expect(output).not.toContain("/p6 ");
+    });
+
     it("should not print the client weight section", () => {
       const weighted = {
         ...RESULT,

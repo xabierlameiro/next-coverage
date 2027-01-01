@@ -111,7 +111,12 @@ export type ClassifiedEntry = {
    * Things the project declared that have no counterpart elsewhere. Reported next to the
    * entry without changing its bucket, and without saying which side is wrong.
    */
-  readonly unmatched?: { readonly note: string; readonly declarations: readonly Declaration[] };
+  readonly unmatched?: {
+    readonly note: string;
+    readonly declarations: readonly Declaration[];
+    /** The option listing them, where they are packages the manifest does not declare. */
+    readonly option?: string;
+  };
   /**
    * Modules on the client side of the boundary that import something only the server has.
    * Reported next to the entry without changing its bucket, and without a verdict about the build.
@@ -409,7 +414,7 @@ function sortedReasons(
  * calls would contradict the evidence in front of us.
  */
 /** Which entry carries each kind of unmatched declaration, and how it is described. */
-function unmatchedFor(id: string, ledger: Ledger) {
+function unmatchedFor(id: string, ledger: Ledger): ClassifiedEntry["unmatched"] {
   if (id === "functions/cacheTag" && ledger.orphanTags.length > 0) {
     return {
       note: "declared here, and no invalidation names them anywhere in the project",
@@ -427,6 +432,7 @@ function unmatchedFor(id: string, ledger: Ledger) {
     return {
       note: "named here, and the project manifest declares no such dependency",
       declarations: packages,
+      option: id.slice(id.lastIndexOf("/") + 1),
     };
   }
   if (id === "functions/revalidatePath" && ledger.unmatchedPaths.length > 0) {
@@ -681,7 +687,7 @@ export function classify(
       found === undefined
         ? undefined
         : {
-            note: found.note,
+            ...found,
             declarations: found.declarations.map((declaration) => ({
               ...declaration,
               files: sortedEvidence(declaration.files, root),

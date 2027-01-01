@@ -7,6 +7,7 @@ import type { HeldUnread, MissingPackage } from "../collect/sources.js";
 import type { RankedRoute, WeightContrast, WeightReport } from "../collect/weight.js";
 import type { Bucket } from "../types.js";
 import type { ClassifiedEntry, CoverageResult, Silence, SkippedLink } from "./classify.js";
+import { type Level, levelOf } from "./levels.js";
 import type { RenderOptions } from "./render.js";
 
 /**
@@ -35,10 +36,9 @@ export type SerialisedSilence =
 export type SerialisedDeclaration = {
   readonly value: string;
   readonly files: readonly string[];
-  /** On a revalidated path: the type the call passes, whether what it misses can stay stale, and
-   * the spellings that would match. */
+  /** On a revalidated path: the type the call passes, and below the spellings that would match. */
   readonly type?: string;
-  readonly level?: "warning" | "note";
+  readonly level: Level;
   readonly wouldMatch?: readonly { readonly path: string; readonly type?: string }[];
 };
 
@@ -47,6 +47,7 @@ export type SerialisedLeak = {
   readonly specifier: string;
   /** From the file declaring the client directive down to the module itself. */
   readonly chain: readonly string[];
+  readonly level: Level;
 };
 
 /**
@@ -57,6 +58,7 @@ export type SerialisedLeak = {
 export type SerialisedDirectiveWithoutReason = {
   readonly module: string;
   readonly exclusiveModules: number;
+  readonly level: Level;
 };
 
 /**
@@ -251,7 +253,11 @@ export type SerialisedEntry = {
    */
   readonly directivesWithoutReason?: readonly SerialisedDirectiveWithoutReason[];
   /** Documented rules this entry's API states that the project contradicts. The bucket does not move. */
-  readonly constraints?: { readonly note: string; readonly items: readonly SerialisedConstraint[] };
+  readonly constraints?: {
+    readonly note: string;
+    /** `severity` and not `level`, which on `off-level-file` already names a directory. */
+    readonly items: readonly (SerialisedConstraint & { readonly severity: Level })[];
+  };
   /**
    * The dismissals in the project's `next-coverage.json` that hid something of this entry. `hides`
    * names the fields each one emptied or shortened, or `would-apply` for the suggestion itself.
@@ -547,13 +553,16 @@ function serialiseSilence(silence: Silence): SerialisedSilence {
   }
 }
 
-function serialiseDeclaration(declaration: Declaration): SerialisedDeclaration {
-  const { value, files, type, level, wouldMatch } = declaration;
+function serialiseDeclaration(
+  declaration: Declaration,
+  option: string | undefined,
+): SerialisedDeclaration {
+  const { value, files, type, wouldMatch } = declaration;
   return {
     value,
     files,
     ...(type === undefined ? {} : { type }),
-    ...(level === undefined ? {} : { level }),
+    level: levelOf({ channel: "unmatched", declaration, option }),
     ...(wouldMatch === undefined
       ? {}
       : {
@@ -566,7 +575,12 @@ function serialiseDeclaration(declaration: Declaration): SerialisedDeclaration {
 }
 
 function serialiseLeak(leak: BoundaryLeak): SerialisedLeak {
-  return { module: leak.module, specifier: leak.specifier, chain: leak.chain };
+  return {
+    module: leak.module,
+    specifier: leak.specifier,
+    chain: leak.chain,
+    level: levelOf({ channel: "leaks" }),
+  };
 }
 
 /**
@@ -758,7 +772,9 @@ function serialiseEntry(entry: ClassifiedEntry): SerialisedEntry {
       : {
           unmatched: {
             note: entry.unmatched.note,
-            declarations: entry.unmatched.declarations.map(serialiseDeclaration),
+            declarations: entry.unmatched.declarations.map((declaration) =>
+              serialiseDeclaration(declaration, entry.unmatched?.option),
+            ),
           },
         }),
     ...(entry.leaks === undefined
@@ -770,6 +786,7 @@ function serialiseEntry(entry: ClassifiedEntry): SerialisedEntry {
           directivesWithoutReason: entry.directivesWithoutReason.items.map((found) => ({
             module: found.module,
             exclusiveModules: found.exclusiveModules,
+            level: levelOf({ channel: "directivesWithoutReason" }),
           })),
         }),
     ...(entry.constraints === undefined
@@ -777,7 +794,10 @@ function serialiseEntry(entry: ClassifiedEntry): SerialisedEntry {
       : {
           constraints: {
             note: entry.constraints.note,
-            items: entry.constraints.items.map(serialiseConstraint),
+            items: entry.constraints.items.map((finding) => ({
+              ...serialiseConstraint(finding),
+              severity: levelOf({ channel: "constraints", finding }),
+            })),
           },
         }),
     ...(entry.suppressed === undefined

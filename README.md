@@ -144,8 +144,9 @@ npx next-coverage --findings            # the findings, without the inventory
 npx next-coverage --strict --findings
 ```
 
-It keeps the *would-apply* bucket whole and every finding hanging off a used entry, drops the
-inventory, and says how many entries it did not print. The wording of a finding is identical in
+It prints the warnings first, then the notes, then what would apply. A warning is where Next.js does
+something other than what the code asks; a note changes nothing in the running app, or is only
+something to consider. It drops the inventory and says how many entries it did not print. The wording of a finding is identical in
 both renderings.
 
 ## Suppressing a finding
@@ -271,6 +272,9 @@ suggestion, each with its own `note`, `gain` and `evidence`. `docs` is on every 
 was derived from, as the path the installed package ships and as the public URL. The channels that
 hang off an entry are fields of it, each absent when empty: `silence`, `skippedForFlag`,
 `needsBuild`, `alsoWouldApply`, `unmatched`, `leaks`, `constraints` and `suppressed`.
+Each item of `unmatched`, `leaks` and `directivesWithoutReason` carries its `level`, `warning` or
+`note`, the same one SARIF and the annotations use. Items of `constraints` carry it as `severity`. A
+suggestion is always a note, and a removed option or a disagreement with the build a warning.
 `totals.suppressedEntries` counts the entries a rule touched, and `totals.unusedSuppressions` lists the
 rules that hid nothing.
 

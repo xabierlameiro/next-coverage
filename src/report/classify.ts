@@ -780,7 +780,13 @@ export function classify(
                                 file: relativeTo(root, segment.file),
                               })),
                             }
-                          : { ...finding, source: relativeTo(root, finding.source) },
+                          : finding.kind === "off-level-file" && finding.beside !== undefined
+                            ? {
+                                ...finding,
+                                source: relativeTo(root, finding.source),
+                                beside: relativeTo(root, finding.beside),
+                              }
+                            : { ...finding, source: relativeTo(root, finding.source) },
             ),
           };
     const base = {

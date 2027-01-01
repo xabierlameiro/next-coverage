@@ -68,6 +68,25 @@ describe("boundary leaks", () => {
     expect(report.leaks.map((leak) => leak.specifier)).toEqual(["next/headers"]);
   });
 
+  /** javaistic/javaistic: a client page reaching a module that wraps its reads in `unstable_cache`. */
+  it.each([
+    ["import { unstable_cache } from 'next/cache'", 0],
+    ["import { unstable_cache as cached, unstable_noStore } from 'next/cache'", 0],
+    ["export { unstable_cache } from 'next/cache'", 0],
+    ["import { unstable_cache, type revalidateTag } from 'next/cache'", 0],
+    ["import { unstable_cache, revalidateTag } from 'next/cache'", 1],
+    ["import * as cache from 'next/cache'", 1],
+    ["export * from 'next/cache'", 1],
+    ["export { revalidatePath as unstable_cache } from 'next/cache'", 1],
+    ["import { unstable_cache } from 'next/headers'", 1],
+  ])("should judge the cache module by what it takes: %s", (line, leaks) => {
+    const { report } = boundaryOf({
+      "a.tsx": `${CLIENT}import { read } from './read'\nexport const A = read\n`,
+      "read.js": `${line}\nexport const read = 1\n`,
+    });
+    expect(report.leaks).toHaveLength(leaks);
+  });
+
   it("should not report a server module the client side never reaches", () => {
     const { report } = boundaryOf({
       "a.tsx": `${CLIENT}export const A = 1\n`,

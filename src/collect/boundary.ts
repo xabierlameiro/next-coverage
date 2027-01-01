@@ -5,13 +5,27 @@ import {
   reachedWithoutDeclaring,
   rendersAnImportedClientComponent,
 } from "./graph.js";
-import type { SourceIndex } from "./sources.js";
+import type { ModuleReference, SourceIndex } from "./sources.js";
 
 /**
  * Modules that only exist on the server. `server-only` is the declared barrier; the framework's
  * request and cache modules are the ones a client bundle cannot contain either.
  */
 const SERVER_MODULES = new Set(["server-only", "next/headers", "next/cache"]);
+
+/**
+ * What `next/cache` gives a client bundle that works there. Its `cache.js` swaps the module for one
+ * where these run and every other export throws when called, the same from 16.2.0 to 16.5.3.
+ */
+const CLIENT_SAFE_CACHE_EXPORTS = new Set(["unstable_cache", "unstable_noStore", "io"]);
+
+function onlyServerHas(reference: ModuleReference): boolean {
+  if (!SERVER_MODULES.has(reference.specifier)) return false;
+  return !(
+    reference.specifier === "next/cache" &&
+    reference.names?.every((name) => CLIENT_SAFE_CACHE_EXPORTS.has(name)) === true
+  );
+}
 
 /** A module on the client side of the boundary that reaches for something only the server has. */
 export type BoundaryLeak = {
@@ -72,7 +86,7 @@ export function buildBoundary(
     const file = index.byPath.get(path);
     if (!file) continue;
     for (const reference of file.moduleReferences) {
-      if (reference.typeOnly || !SERVER_MODULES.has(reference.specifier)) continue;
+      if (reference.typeOnly || !onlyServerHas(reference)) continue;
       leaks.push({ module: path, specifier: reference.specifier, chain: chainTo(graph, path) });
     }
   }

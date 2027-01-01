@@ -7,13 +7,13 @@ import {
   type CallArgument,
   type CallRecord,
   fetchCacheOf,
-  fetchTagsOf,
   fileNames,
   importedLocalNames,
   importedNamespaces,
   literalArgument,
   literalOf,
   namesTakenBy,
+  nextOptionTagsOf,
   optionTagsOf,
   standsForAValue,
 } from "./calls.js";
@@ -212,6 +212,8 @@ export type ModuleReference = {
    * behind it never ships from here.
    */
   readonly erased?: boolean;
+  /** The exports it takes as values, where it names each one. `import *` and `import()` do not. */
+  readonly names?: readonly string[];
   readonly resolution: ModuleResolution;
 };
 
@@ -1319,6 +1321,19 @@ function isExtendedFetch(call: ts.CallExpression): boolean {
   );
 }
 
+/** Whether an extended fetch takes its `next` option from a value rather than writing it there. */
+function nextOptionIsElsewhere(call: ts.CallExpression): boolean {
+  const options = call.arguments[1];
+  if (!options || !ts.isObjectLiteralExpression(options)) return false;
+  return options.properties.some(
+    (property) =>
+      (ts.isShorthandPropertyAssignment(property) && property.name.text === "next") ||
+      (ts.isPropertyAssignment(property) &&
+        propertyNameIs(property, "next") &&
+        !ts.isObjectLiteralExpression(property.initializer)),
+  );
+}
+
 /**
  * The globals whose members these rules read. Only the ones a browser provides and a server does
  * not: a chain rooted anywhere else is this project's own object, and its shape says nothing about
@@ -1595,12 +1610,14 @@ function parseFile(
     kind: ModuleReference["kind"],
     typeOnly: boolean,
     erased = false,
+    taken?: readonly string[],
   ): void => {
     moduleReferences.push({
       specifier,
       kind,
       typeOnly,
       ...(erased ? { erased } : {}),
+      ...(taken === undefined ? {} : { names: taken }),
       resolution: resolve(specifier, path),
     });
   };
@@ -1687,6 +1704,7 @@ function parseFile(
     inHookScope = outer;
   };
   const visitNode = (node: ts.Node, parent?: ts.Node): void => {
+    if (ts.isPropertyAssignment(node)) fetchTags.push(...nextOptionTagsOf(node, names));
     if (ts.isVariableDeclaration(node)) {
       const awaited = awaitedImportOf(node.initializer);
       if (awaited !== undefined) {
@@ -1721,7 +1739,9 @@ function parseFile(
       const typeOnly = importIsTypeOnly(node);
       if (stripsImports && !typeOnly && bindings.length > 0) valueNames ??= valueReadNames(source);
       const erased = !typeOnly && valueNames !== undefined && importIsErased(bindings, valueNames);
-      reference(specifier, "import", typeOnly, erased);
+      const taken = bindings.filter((each) => !each.typeOnly).map((each) => each.imported);
+      const named = taken.length > 0 && !taken.includes("*");
+      reference(specifier, "import", typeOnly, erased, named ? taken : undefined);
     } else if (
       (ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)) &&
       isExported(node)
@@ -1778,7 +1798,13 @@ function parseFile(
       }
       // `export * from` and `export { x } from` reach another module just as an import does.
       if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-        reference(node.moduleSpecifier.text, "reexport", reexportIsTypeOnly(node));
+        const taken =
+          node.exportClause && ts.isNamedExports(node.exportClause)
+            ? node.exportClause.elements
+                .filter((element) => !element.isTypeOnly)
+                .map((element) => (element.propertyName ?? element.name).text)
+            : undefined;
+        reference(node.moduleSpecifier.text, "reexport", reexportIsTypeOnly(node), false, taken);
       }
     } else if (ts.isPropertyAssignment(node) && propertyNameIs(node, "src")) {
       // Only a literal. A variable or an interpolated template names a source nobody wrote down,
@@ -1890,7 +1916,8 @@ function parseFile(
       }
       if (isExtendedFetch(node)) {
         extendedFetchCalls += 1;
-        fetchTags.push(...fetchTagsOf(node, names));
+        // Options held elsewhere: a literal is read as the property it is, further down.
+        if (nextOptionIsElsewhere(node)) fetchTags.push("unresolved");
       }
       // Asked of every fetch, not only the extended ones: `cache` is the platform's own option.
       if (ts.isIdentifier(node.expression) && node.expression.text === "fetch") {

@@ -2805,6 +2805,28 @@ describe("files the framework loads on its own, kept where the pages do not plac
     ]);
   });
 
+  /**
+   * ngc-shj/passwd-sso: a root `proxy.ts` that calls the one in `src`. With both, Turbopack loads the
+   * root one and webpack the one at the level, measured on 16.2.0 and 16.5.3.
+   */
+  it("should say Turbopack loads the root file where both places hold one", () => {
+    const root = rootWith(["proxy.ts", "src/proxy.ts", "instrumentation.ts"]);
+    const { findings } = buildOffLevelFiles(placed(root, undefined, ["src"]), ENTRIES);
+    expect(findings).toMatchObject([
+      { source: join(root, "proxy.ts"), readByTurbopack: true, beside: join(root, "src/proxy.ts") },
+      { source: join(root, "instrumentation.ts"), readByTurbopack: true },
+    ]);
+    expect(findings[1]).not.toHaveProperty("beside");
+  });
+
+  it("should say neither loads the one in src where the root app has its own", () => {
+    const root = rootWith(["instrumentation.ts", "src/instrumentation.ts"]);
+    const { findings } = buildOffLevelFiles(placed(root), ENTRIES);
+    expect(findings).toMatchObject([
+      { source: join(root, "src/instrumentation.ts"), readByTurbopack: false },
+    ]);
+  });
+
   it("should report an instrumentation hook in src beside a root app", () => {
     const root = rootWith(["src/instrumentation.ts"]);
     const { findings } = buildOffLevelFiles(placed(root), ENTRIES);

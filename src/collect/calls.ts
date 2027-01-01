@@ -188,6 +188,10 @@ export function optionTagsOf(call: ts.CallExpression, names?: FileNames): CallAr
   const options = call.arguments[2];
   if (!options) return [];
   if (!ts.isObjectLiteralExpression(options)) return ["unresolved"];
+  return tagsOfOptions(options, names);
+}
+
+function tagsOfOptions(options: ts.ObjectLiteralExpression, names?: FileNames): CallArgument[] {
   let mayCarryMore = false;
   for (const property of options.properties) {
     if (ts.isSpreadAssignment(property)) mayCarryMore = true;
@@ -203,23 +207,18 @@ export function optionTagsOf(call: ts.CallExpression, names?: FileNames): CallAr
   return mayCarryMore ? ["unresolved"] : [];
 }
 
-/** The `tags` array inside `fetch(url, { next: { tags: [...] } })`. */
-export function fetchTagsOf(call: ts.CallExpression, names?: FileNames): CallArgument[] {
-  const options = call.arguments[1];
-  if (!options || !ts.isObjectLiteralExpression(options)) return [];
-  for (const property of options.properties) {
-    if (!ts.isPropertyAssignment(property)) continue;
-    if (!ts.isIdentifier(property.name) || property.name.text !== "next") continue;
-    if (!ts.isObjectLiteralExpression(property.initializer)) return ["unresolved"];
-    for (const nested of property.initializer.properties) {
-      if (!ts.isPropertyAssignment(nested)) continue;
-      if (!ts.isIdentifier(nested.name) || nested.name.text !== "tags") continue;
-      return ts.isArrayLiteralExpression(nested.initializer)
-        ? nested.initializer.elements.map((element) => literalArgument(element, names))
-        : ["unresolved"];
-    }
-  }
-  return [];
+/**
+ * The tags of a `next: { tags: [...] }` option, wherever it is written. Many projects call `fetch`
+ * through a function of their own, or keep the options in a constant, so asking for a call to
+ * `fetch` missed tags the project does produce. vomatt/vomatt-web does both.
+ *
+ * Empty where the property is something else, or names no tags. Options that may carry some nobody
+ * can read from here come back unresolved, as they do in `optionTagsOf`.
+ */
+export function nextOptionTagsOf(node: ts.PropertyAssignment, names?: FileNames): CallArgument[] {
+  if (!ts.isIdentifier(node.name) || node.name.text !== "next") return [];
+  if (!ts.isObjectLiteralExpression(node.initializer)) return [];
+  return tagsOfOptions(node.initializer, names);
 }
 
 /**

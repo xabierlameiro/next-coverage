@@ -210,7 +210,10 @@ The six false rows, from three causes:
 | ngc-shj/passwd-sso `proxy.ts` | with a second one in `src/`, Turbopack does load the file at the root |
 | javaistic/javaistic `next/cache` | the client file imports only `unstable_cache`, which Next.js allows there |
 
-The second was settled by building a small app on 16.5.3 with both bundlers.
+The second was settled by building a small app on 16.2.0 and 16.5.3 with both bundlers.
+
+The three causes were fixed after this measurement, and cache tags with no counterpart became notes.
+The ledger and the tables above keep what the tool said before.
 
 ## Limits
 

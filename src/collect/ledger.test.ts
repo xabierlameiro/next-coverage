@@ -172,6 +172,49 @@ describe("tag matching", () => {
     expect(ledger.orphanTags).toEqual([]);
   });
 
+  /** vomatt/vomatt-web: a client of its own around `fetch`, and options kept in a constant. */
+  it.each([
+    ["a wrapper", "export const a = () => publicFetch('/x', { next: { tags: ['x'] } })\n"],
+    ["a constant", "const OPTIONS = { next: { revalidate: 30, tags: ['x'] } } as RequestInit\n"],
+  ])("should read the tags of fetch options handed to %s", (_, source) => {
+    const ledger = ledgerOf({ "app/a.ts": source, "app/b.ts": CONSUME });
+    expect(ledger.phantomTags).toEqual([]);
+    expect(ledger.orphanTags).toEqual([]);
+  });
+
+  it("should not take the options a test expects for a tag the project produces", () => {
+    const ledger = ledgerOf({
+      "app/a.test.ts": "expect(f).toHaveBeenCalledWith('/x', { next: { tags: ['x'] } })\n",
+      "app/b.ts": CONSUME,
+    });
+    expect(values(ledger.phantomTags)).toEqual(["x"]);
+  });
+
+  it.each([
+    "{ next: { revalidate: 1, tags } }",
+    "{ next: { ...init.next } }",
+    "{ next: { tags: own } }",
+    "{ next: init.next }",
+    "{ next }",
+  ])("should withhold the tags no fetch carries where one is written %s", (options) => {
+    const ledger = ledgerOf({
+      "app/a.ts": `export const a = (init, tags, next, own) => fetch('/x', ${options})\n`,
+      "app/b.ts": CONSUME,
+    });
+    expect(ledger.phantomTags).toEqual([]);
+    expect(ledger.withheldTags).toBe(1);
+  });
+
+  it("should take no tag from a property that only shares the name", () => {
+    const ledger = ledgerOf({
+      "app/a.ts":
+        "export const a = { next: { page: 2 }, tags: ['x'] }\nexport const b = { next: 3 }\n",
+      "app/b.ts": CONSUME,
+    });
+    expect(values(ledger.phantomTags)).toEqual(["x"]);
+    expect(ledger.withheldTags).toBe(0);
+  });
+
   it("should treat the deprecated cache helper's tags as producing them", () => {
     const ledger = ledgerOf({
       "app/a.ts":

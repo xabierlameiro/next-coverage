@@ -97,6 +97,16 @@ describe("a segment that replaces openGraph", () => {
     expect(underRoot(page).segments).toHaveLength(1);
   });
 
+  it.each(["{ images: ['/p.png'] }", "make()"])(
+    "should leave a page alone where another return holds %s",
+    (openGraph) => {
+      const page = generated(
+        `if (!props.post) return { openGraph: { title: 'x' } }; return { openGraph: ${openGraph} }`,
+      );
+      expect(underRoot(page).segments).toHaveLength(0);
+    },
+  );
+
   it("should not read what a nested function returns", () => {
     const page = generated(
       "const make = () => { return { openGraph: { title: 'x' } } }; return { title: 'y' }",
@@ -192,6 +202,19 @@ describe("where the image comes from", () => {
       "app/one/page.jsx": COMPONENT,
     };
     expect(reportOf(files, ENTRIES, unresolved("no script")).segments).toHaveLength(1);
+  });
+
+  it("should report a page whose helper builds an openGraph without images", () => {
+    const page = (args: string) =>
+      `import { build } from '../../lib/seo'\nexport const metadata = build(${args})\n${COMPONENT}`;
+    const { segments } = reportOf({
+      "app/layout.jsx": ROOT,
+      "app/a/page.jsx": page("{ title: 'a' }"),
+      "app/b/page.jsx": page("{ title: 'b', image: '/b.png' }"),
+      "lib/seo.js":
+        "export const build = ({ title, image }) => ({ title, openGraph: { title, ...(image && { images: [image] }) } })",
+    });
+    expect(segments.map(({ file }) => file)).toEqual(["app/a/page.jsx"]);
   });
 
   it("should report a layout once, and none of the pages below it", () => {

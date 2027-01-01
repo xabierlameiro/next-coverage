@@ -2,6 +2,7 @@ import type { Resolved } from "../types.js";
 import type { LostImage, MetadataImageLostFinding, UnreadReading } from "./constraints.js";
 import type { ConventionName } from "./conventions.js";
 import type { MetadataObject } from "./metadata-objects.js";
+import { createMetadataReader } from "./metadata-values.js";
 import type { Bundler } from "./project.js";
 import type { RouteNode, RouteTree } from "./routes.js";
 import type { SourceIndex } from "./sources.js";
@@ -99,7 +100,15 @@ export function buildMetadataInheritance(
   const segments: LostImage[] = [];
   const unreadFiles = new Set<string>();
   // A file the scan does not hold, such as an MDX page, may export metadata nobody read.
-  const metadataOf = (file: string) => sources.byPath.get(file)?.metadataObjects ?? [UNREAD];
+  const follow = createMetadataReader(sources);
+  const followed = new Map<string, readonly MetadataObject[]>();
+  const metadataOf = (file: string): readonly MetadataObject[] => {
+    const written = sources.byPath.get(file)?.metadataObjects ?? [UNREAD];
+    if (written.every((object) => object.openGraph !== "unread")) return written;
+    const known = followed.get(file) ?? follow(file) ?? written;
+    followed.set(file, known);
+    return known.some((object) => object.openGraph === "unread") ? written : known;
+  };
 
   const onlySignals = (file: string) => sources.byPath.get(file)?.defaultExportOnlySignals ?? false;
 
@@ -135,7 +144,12 @@ export function buildMetadataInheritance(
     if (openGraph === "none" || imageFile("opengraph-image") !== undefined) return;
     const objects = metadataOf(file);
     const dropping = objects.filter((object) => object.openGraph === "without-images");
-    if (dropping.length === 0) {
+    // A page that sets an image on one path and not on another has its fallback in the second: an
+    // expired link, a missing record. Vulptik/pixb is one.
+    const mayHoldOne = objects.some(
+      ({ openGraph }) => openGraph === "unread" || openGraph === "with-images",
+    );
+    if (dropping.length === 0 || mayHoldOne) {
       if (objects.some((object) => object.openGraph === "unread")) unreadFiles.add(file);
       return;
     }

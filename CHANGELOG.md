@@ -6,6 +6,14 @@ entry from the Conventional Commits merged to `main`. The project follows
 the JSON contract. `schemaVersion` in the JSON output moves whenever its shape does, and the entry
 says so.
 
+## [0.8.1](https://github.com/xabierlameiro/next-coverage/compare/v0.8.0...v0.8.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* report a lost social image only where builds lose it ([#116](https://github.com/xabierlameiro/next-coverage/issues/116)) ([9f016ab](https://github.com/xabierlameiro/next-coverage/commit/9f016abf6da80f2c5d47c5599bb74a75c43df170))
+* stop warning where a Turbopack build is right ([#118](https://github.com/xabierlameiro/next-coverage/issues/118)) ([5236f69](https://github.com/xabierlameiro/next-coverage/commit/5236f6922e4acc32171e989b01957896ac6ed414))
+
 ## [0.8.0](https://github.com/xabierlameiro/next-coverage/compare/v0.7.0...v0.8.0) (2027-01-01)
 
 

@@ -431,7 +431,7 @@ function unmatchedFor(id: string, ledger: Ledger) {
   }
   if (id === "functions/revalidatePath" && ledger.unmatchedPaths.length > 0) {
     return {
-      note: "revalidated here, and no route in the app serves them",
+      note: "revalidated here, and they match nothing the app serves",
       declarations: ledger.unmatchedPaths,
     };
   }
@@ -681,7 +681,7 @@ export function classify(
         : {
             note: found.note,
             declarations: found.declarations.map((declaration) => ({
-              value: declaration.value,
+              ...declaration,
               files: sortedEvidence(declaration.files, root),
             })),
           };

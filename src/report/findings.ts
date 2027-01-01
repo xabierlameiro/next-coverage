@@ -4,7 +4,12 @@ import type { Reason } from "../catalog/types.js";
 import type { ConstraintFinding } from "../collect/constraints.js";
 import { IMPORT_CHAIN } from "../collect/suppressions.js";
 import type { ClassifiedEntry, CoverageResult, SuppressedChannel } from "./classify.js";
-import { constraintStatements, lostImageSentence } from "./statements.js";
+import {
+  constraintStatements,
+  lostImageSentence,
+  unmatchedSentence,
+  unmatchedSubject,
+} from "./statements.js";
 
 /**
  * A finding on its own, for an output that lists findings rather than entries. One per thing a
@@ -165,8 +170,10 @@ function entryFindings(entry: ClassifiedEntry, roots: RunRoots): Finding[] {
     add({ kind: "leaks", level: "warning", message }, [leak.module, ...leak.chain]);
   }
   for (const declaration of entry.unmatched?.declarations ?? []) {
-    const message = `${declaration.value}: ${entry.unmatched?.note}`;
-    add({ kind: "unmatched", level: "warning", message }, declaration.files);
+    const more = unmatchedSentence(declaration);
+    const said = `${unmatchedSubject(declaration)}: ${entry.unmatched?.note}`;
+    const message = more === undefined ? said : `${said}. ${more}`;
+    add({ kind: "unmatched", level: declaration.level ?? "warning", message }, declaration.files);
   }
   for (const directive of entry.directivesWithoutReason?.items ?? []) {
     const message = entry.directivesWithoutReason?.note ?? "";

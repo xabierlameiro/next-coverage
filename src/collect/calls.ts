@@ -36,6 +36,8 @@ export type CallRecord = {
    * because flattening them in would make an option indistinguishable from a key.
    */
   readonly optionTags: readonly CallArgument[];
+  /** Where each function around the call starts, outermost first. Empty at module level. */
+  readonly within: readonly number[];
 };
 
 /**
@@ -179,19 +181,26 @@ export function fetchCacheOf(call: ts.CallExpression): CallArgument | undefined 
  * read them would report every invalidation of one as naming a tag nobody produces.
  *
  * A call with no options argument carries no tags to lose, so it contributes nothing rather than
- * an unresolved value.
+ * an unresolved value. Options handed on whole, as a wrapper does with its own argument, or spread
+ * into the literal, may carry any.
  */
 export function optionTagsOf(call: ts.CallExpression, names?: FileNames): CallArgument[] {
   const options = call.arguments[2];
-  if (!options || !ts.isObjectLiteralExpression(options)) return [];
+  if (!options) return [];
+  if (!ts.isObjectLiteralExpression(options)) return ["unresolved"];
+  let mayCarryMore = false;
   for (const property of options.properties) {
+    if (ts.isSpreadAssignment(property)) mayCarryMore = true;
+    if (ts.isShorthandPropertyAssignment(property) && property.name.text === "tags") {
+      return ["unresolved"];
+    }
     if (!ts.isPropertyAssignment(property)) continue;
     if (!ts.isIdentifier(property.name) || property.name.text !== "tags") continue;
     return ts.isArrayLiteralExpression(property.initializer)
       ? property.initializer.elements.map((element) => literalArgument(element, names))
       : ["unresolved"];
   }
-  return [];
+  return mayCarryMore ? ["unresolved"] : [];
 }
 
 /** The `tags` array inside `fetch(url, { next: { tags: [...] } })`. */

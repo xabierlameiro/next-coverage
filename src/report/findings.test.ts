@@ -190,6 +190,25 @@ describe("listing findings one by one", () => {
     expect(found[1]?.message).toContain("the Twitter card has none either");
   });
 
+  it("should take the level of a revalidated path from what it can leave stale", () => {
+    const path = (level: "warning" | "note") => ({
+      value: "/blog/[slug]",
+      files: [`lib/${level}.ts`],
+      type: "page",
+      level,
+      wouldMatch: [{ path: "/(home)/blog/[slug]", type: "page" }],
+    });
+    const used = entry({
+      id: "functions/revalidatePath",
+      unmatched: { note: "n", declarations: [path("warning"), path("note")] },
+    });
+    const found = listFindings(resultOf([used]), RUN);
+    expect(found.map(({ level }) => level)).toEqual(["warning", "note"]);
+    expect(found[0]?.message).toBe(
+      "/blog/[slug] (page): n. '/(home)/blog/[slug]' with type 'page' would match",
+    );
+  });
+
   it("should list a leak, a directive, a removed option and a build that disagreed", () => {
     const client = entry({
       id: "directives/use-client",

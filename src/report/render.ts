@@ -3,7 +3,7 @@ import { SUPPRESSIONS_FILE } from "../collect/suppressions.js";
 import type { StopReason } from "../types.js";
 import type { ClassifiedEntry, CoverageResult, SkippedLink } from "./classify.js";
 import { spellingControls } from "./control-characters.js";
-import { constraintStatements } from "./statements.js";
+import { constraintStatements, unmatchedSentence, unmatchedSubject } from "./statements.js";
 
 export type RenderOptions = {
   readonly colour: boolean;
@@ -113,7 +113,10 @@ function renderGroup(
       lines.push(`      ${paint(note, DIM, options.colour)}`);
       for (const declaration of declarations.slice(0, 6)) {
         const where = declaration.files[0] ?? "";
-        lines.push(`        ${declaration.value} ${paint(where, DIM, options.colour)}`);
+        const subject = unmatchedSubject(declaration);
+        lines.push(`        ${subject} ${paint(where, DIM, options.colour)}`);
+        const more = unmatchedSentence(declaration);
+        if (more !== undefined) lines.push(`          ${paint(more, DIM, options.colour)}`);
       }
       if (declarations.length > 6) {
         const rest = `and ${declarations.length - 6} more`;

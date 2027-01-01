@@ -319,6 +319,8 @@ export type SourceFileRecord = {
    * reading when the value is written where the file can be seen.
    */
   readonly exportedLiterals: ReadonlyMap<string, string>;
+  /** Whether the file exports `revalidate` as a number of seconds above zero. */
+  readonly exportsPositiveRevalidate: boolean;
   /**
    * The exported `const` names this file settles to a string literal, never declared twice or
    * reassigned. What a call in another file passing one of them by name actually passes.
@@ -1040,6 +1042,17 @@ function endingCallOf(fn: ts.Node): string | undefined {
   return expression.expression.text;
 }
 
+/** A number written out, or a product of them, such as `60 * 60`. */
+function isPositiveNumber(node: ts.Expression): boolean {
+  if (ts.isNumericLiteral(node)) return Number(node.text) > 0;
+  return (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.AsteriskToken &&
+    isPositiveNumber(node.left) &&
+    isPositiveNumber(node.right)
+  );
+}
+
 function isAsyncFunctionExpression(node: ts.Expression): boolean {
   // `export default (async function () {})` is the same declaration wrapped in parentheses.
   const inner = ts.isParenthesizedExpression(node) ? node.expression : node;
@@ -1600,6 +1613,7 @@ function parseFile(
   const functionDirectives: string[] = [];
   const cacheScopes: CacheScopeRecord[] = [];
   const exportedLiterals = new Map<string, string>();
+  let exportsPositiveRevalidate = false;
   const exportedObjectKeys = new Map<string, readonly string[]>();
   const calledIdentifiers = new Set<string>();
   const importedLocals = importedLocalNames(source);
@@ -1647,7 +1661,18 @@ function parseFile(
 
   /** Whether any named function the walk is inside is a component or a hook. */
   let inHookScope = false;
+  let within: readonly number[] = [];
   const visit = (node: ts.Node, parent?: ts.Node): void => {
+    if (!ts.isFunctionLike(node)) {
+      visitScope(node, parent);
+      return;
+    }
+    const outer = within;
+    within = [...outer, node.pos];
+    visitScope(node, parent);
+    within = outer;
+  };
+  const visitScope = (node: ts.Node, parent?: ts.Node): void => {
     const name = functionNameOf(node, parent);
     if (name === undefined) {
       visitNode(node, parent);
@@ -1720,6 +1745,9 @@ function parseFile(
         if (!ts.isIdentifier(declaration.name)) continue;
         exportedNames.push(declaration.name.text);
         if (declaration.initializer === undefined) continue;
+        if (declaration.name.text === "revalidate") {
+          exportsPositiveRevalidate = isPositiveNumber(declaration.initializer);
+        }
         const value = literalOf(literalArgument(declaration.initializer));
         if (value !== undefined) exportedLiterals.set(declaration.name.text, value);
         // A constant the file settles is one another file importing it can read as a literal.
@@ -1844,6 +1872,7 @@ function parseFile(
             from: awaited.specifier,
             args: argumentsOf(node, names),
             optionTags: optionTagsOf(node, names),
+            within,
           });
         } else if (ts.isIdentifier(receiver) && namespaces.has(receiver.text)) {
           accountedFor.add(receiver);
@@ -1852,6 +1881,7 @@ function parseFile(
             member,
             args: argumentsOf(node, names),
             optionTags: optionTagsOf(node, names),
+            within,
           });
         }
       }
@@ -1889,6 +1919,7 @@ function parseFile(
             callee: name,
             args: argumentsOf(node, names),
             optionTags: optionTagsOf(node, names),
+            within,
           });
         }
       }
@@ -1949,6 +1980,7 @@ function parseFile(
     calledUnderACatch: [...calledUnderACatch].sort(),
     topLevelUses: topLevelUsesOf(source),
     exportedLiterals,
+    exportsPositiveRevalidate,
     exportedConstants,
     exportedObjectKeys,
     hasDefaultExport,

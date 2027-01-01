@@ -35,6 +35,11 @@ export type SerialisedSilence =
 export type SerialisedDeclaration = {
   readonly value: string;
   readonly files: readonly string[];
+  /** On a revalidated path: the type the call passes, whether what it misses can stay stale, and
+   * the spellings that would match. */
+  readonly type?: string;
+  readonly level?: "warning" | "note";
+  readonly wouldMatch?: readonly { readonly path: string; readonly type?: string }[];
 };
 
 export type SerialisedLeak = {
@@ -531,7 +536,21 @@ function serialiseSilence(silence: Silence): SerialisedSilence {
 }
 
 function serialiseDeclaration(declaration: Declaration): SerialisedDeclaration {
-  return { value: declaration.value, files: declaration.files };
+  const { value, files, type, level, wouldMatch } = declaration;
+  return {
+    value,
+    files,
+    ...(type === undefined ? {} : { type }),
+    ...(level === undefined ? {} : { level }),
+    ...(wouldMatch === undefined
+      ? {}
+      : {
+          wouldMatch: wouldMatch.map((spelling) => ({
+            path: spelling.path,
+            ...(spelling.type === undefined ? {} : { type: spelling.type }),
+          })),
+        }),
+  };
 }
 
 function serialiseLeak(leak: BoundaryLeak): SerialisedLeak {

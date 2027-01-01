@@ -342,6 +342,33 @@ describe("unresolved values", () => {
   });
 });
 
+describe("options handed to unstable_cache whole", () => {
+  const consumes =
+    "import { revalidateTag } from 'next/cache'\nexport const b = () => revalidateTag('courses', 'max')\n";
+
+  it.each([
+    ["an argument passed on", "unstable_cache(fn, keys, options)"],
+    ["a spread", "unstable_cache(fn, keys, { ...options, revalidate: 60 })"],
+    ["a tags binding", "unstable_cache(fn, keys, { tags })"],
+  ])("should withhold an invalidation beside %s", (_, call) => {
+    const ledger = ledgerOf({
+      "lib/a.ts": `import { unstable_cache } from 'next/cache'\nexport const withCache = (fn, keys, options, tags) => ${call}\n`,
+      "lib/b.ts": consumes,
+    });
+    expect(ledger.phantomTags).toEqual([]);
+    expect(ledger.withheldTags).toBe(1);
+  });
+
+  it("should still report one beside options that name no tags", () => {
+    const ledger = ledgerOf({
+      "lib/a.ts":
+        "import { unstable_cache } from 'next/cache'\nexport const a = (fn) => unstable_cache(fn, [], { revalidate: 60 })\n",
+      "lib/b.ts": consumes,
+    });
+    expect(values(ledger.phantomTags)).toEqual(["courses"]);
+  });
+});
+
 describe("path matching", () => {
   const page = "export default function P() { return null }\n";
 
@@ -363,11 +390,11 @@ describe("path matching", () => {
     expect(values(ledger.unmatchedPaths)).toEqual(["/dashboard"]);
   });
 
-  it("should accept a route pattern that exists", () => {
+  it("should accept a route pattern that exists and passes its type", () => {
     const ledger = ledgerOf({
       "app/[lang]/dashboard/page.tsx": page,
       "app/a.ts":
-        "import { revalidatePath } from 'next/cache'\nexport const a = () => revalidatePath('/[lang]/dashboard')\n",
+        "import { revalidatePath } from 'next/cache'\nexport const a = () => revalidatePath('/[lang]/dashboard', 'page')\n",
     });
     expect(ledger.unmatchedPaths).toEqual([]);
   });

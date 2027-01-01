@@ -105,6 +105,25 @@ const WITH_UNMATCHED: CoverageResult = {
   withheldTags: 0,
 };
 
+describe("a revalidated path that matches nothing", () => {
+  it.each([
+    [
+      { value: "/p/[slug]", wouldMatch: [{ path: "/p/[slug]", type: "page" }] },
+      "the type is missing; '/p/[slug]' with type 'page' would match",
+    ],
+    [
+      { value: "en/news", wouldMatch: [{ path: "/en/news" }] },
+      "the leading slash is missing; '/en/news' without a type would match",
+    ],
+  ])("should say what is missing and what would match", (declaration, said) => {
+    const [entry] = WITH_UNMATCHED.entries;
+    if (entry === undefined) throw new Error("expected an entry carrying an unmatched declaration");
+    const unmatched = { note: "n", declarations: [{ ...declaration, files: ["lib/a.ts"] }] };
+    const output = renderReport({ ...WITH_UNMATCHED, entries: [{ ...entry, unmatched }] }, OPTIONS);
+    expect(output).toContain(said);
+  });
+});
+
 describe("unmatched declarations", () => {
   it("should list them under the entry without changing its bucket", () => {
     const output = renderReport(WITH_UNMATCHED, OPTIONS);

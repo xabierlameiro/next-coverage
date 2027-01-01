@@ -2,14 +2,21 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PAGE_EXTENSIONS } from "../types.js";
+import { DEFAULT_PAGE_EXTENSIONS, type Resolved, resolved, unresolved } from "../types.js";
 import { buildMetadataInheritance, METADATA_ENTRY } from "./metadata-inheritance.js";
+import type { Bundler } from "./project.js";
 import { buildRouteTree } from "./routes.js";
 import { scanSources } from "./sources.js";
 
 const ENTRIES = new Set([METADATA_ENTRY]);
 
-function reportOf(files: Record<string, string>, entries: ReadonlySet<string> = ENTRIES) {
+const TURBOPACK = resolved<ReadonlySet<Bundler>>(new Set<Bundler>(["turbopack"]));
+
+function reportOf(
+  files: Record<string, string>,
+  entries: ReadonlySet<string> = ENTRIES,
+  bundlers: Resolved<ReadonlySet<Bundler>> = TURBOPACK,
+) {
   const root = mkdtempSync(join(tmpdir(), "next-coverage-inheritance-"));
   for (const [path, contents] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -20,7 +27,7 @@ function reportOf(files: Record<string, string>, entries: ReadonlySet<string> = 
     pageExtensions: DEFAULT_PAGE_EXTENSIONS,
     isFlagEnabled: () => true,
   });
-  const report = buildMetadataInheritance(tree, scanSources(root), entries);
+  const report = buildMetadataInheritance(tree, scanSources(root), entries, bundlers);
   const segments = report.findings.flatMap((finding) =>
     finding.segments.map((segment) => ({
       ...segment,
@@ -145,6 +152,46 @@ describe("where the image comes from", () => {
       "app/y/page.jsx": metadata("{ openGraph: { title: 'q' } }"),
     });
     expect(segments.map((segment) => segment.twitterKeepsImage)).toEqual([true, false]);
+  });
+
+  /**
+   * kvnpyy/streamly builds with `--webpack`, and its `/login` serves the root image under a layout
+   * that replaces `openGraph`. Each row was built on 16.2.0 and 16.5.3.
+   */
+  const DROPS = metadata("{ openGraph: { title: 'n' } }");
+  it.each([
+    ["a layout directly below", ["app/one/layout.jsx"], "app/one/page.jsx", true],
+    ["a route group directly below", ["app/(g)/layout.jsx"], "app/(g)/a/page.jsx", true],
+    ["a layout two levels below", ["app/two/in/layout.jsx"], "app/two/in/page.jsx", false],
+    ["a second layout", ["app/a/layout.jsx", "app/a/in/layout.jsx"], "app/a/in/page.jsx", false],
+    ["the page itself", ["app/a/page.jsx"], "app/b/page.jsx", false],
+  ])(
+    "should follow webpack in what it hands from an image file to %s",
+    (_, dropping, page, kept) => {
+      const files = {
+        "app/layout.jsx": COMPONENT,
+        "app/opengraph-image.png": "",
+        [page]: COMPONENT,
+        ...Object.fromEntries(dropping.map((file) => [file, DROPS])),
+      };
+      const webpack = resolved<ReadonlySet<Bundler>>(new Set<Bundler>(["webpack"]));
+      const both = resolved<ReadonlySet<Bundler>>(new Set<Bundler>(["webpack", "turbopack"]));
+      expect(reportOf(files).segments).not.toHaveLength(0);
+      const unknown = unresolved<ReadonlySet<Bundler>>("no script");
+      for (const bundlers of [webpack, both, unknown]) {
+        const { segments } = reportOf(files, ENTRIES, bundlers);
+        expect(segments.map(({ file }) => file)).toEqual(kept ? [] : dropping.slice(-1));
+      }
+    },
+  );
+
+  it("should report the image a layout's object sets whichever bundler runs", () => {
+    const files = {
+      "app/layout.jsx": ROOT,
+      "app/one/layout.jsx": DROPS,
+      "app/one/page.jsx": COMPONENT,
+    };
+    expect(reportOf(files, ENTRIES, unresolved("no script")).segments).toHaveLength(1);
   });
 
   it("should report a layout once, and none of the pages below it", () => {

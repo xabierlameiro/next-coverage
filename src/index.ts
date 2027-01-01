@@ -213,6 +213,7 @@ export function analyse(startDir: string, options: AnalyseOptions = {}): Analysi
     tree,
     sources,
     new Set(catalog.entries.map((entry) => entry.surface.id)),
+    project.bundlers,
   );
   // Members of `params` and `searchParams` read while they are still promises.
   const requestProps = buildRequestProps(

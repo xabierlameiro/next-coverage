@@ -6,6 +6,23 @@ entry from the Conventional Commits merged to `main`. The project follows
 the JSON contract. `schemaVersion` in the JSON output moves whenever its shape does, and the entry
 says so.
 
+## [0.8.0](https://github.com/xabierlameiro/next-coverage/compare/v0.7.0...v0.8.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* the default text output is now what `--findings` printed. Use `--inventory` for the previous one. The JSON, SARIF and annotations do not change.
+
+### Features
+
+* lead the report with the findings ([#113](https://github.com/xabierlameiro/next-coverage/issues/113)) ([f5c0205](https://github.com/xabierlameiro/next-coverage/commit/f5c0205f16db929420571479994499ff29914a87))
+
+
+### Bug Fixes
+
+* correct the false findings of the measurement ([#115](https://github.com/xabierlameiro/next-coverage/issues/115)) ([567d19d](https://github.com/xabierlameiro/next-coverage/commit/567d19d608b38db70b1a528de0f133e4a7f13e52))
+* report leftover packages as one note ([#111](https://github.com/xabierlameiro/next-coverage/issues/111)) ([2d42d04](https://github.com/xabierlameiro/next-coverage/commit/2d42d049ad699e65ca10c0de595977086dd3a254))
+
 ## [0.7.0](https://github.com/xabierlameiro/next-coverage/compare/v0.6.2...v0.7.0) (2027-01-01)
 
 

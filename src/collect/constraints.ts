@@ -313,8 +313,26 @@ export type MetadataImageLostFinding = {
   readonly unread: number;
 };
 
+/** A file reading members of a route prop that is still a promise. */
+export type UnawaitedFile = {
+  readonly file: string;
+  readonly reads: readonly {
+    readonly prop: "params" | "searchParams";
+    readonly member: string;
+    readonly line: number;
+  }[];
+};
+
+/** Files of one convention that read `params` or `searchParams` without awaiting them. */
+export type UnawaitedPropFinding = {
+  readonly kind: "unawaited-prop";
+  readonly entry: string;
+  readonly files: readonly UnawaitedFile[];
+};
+
 export type ConstraintFinding =
   | MetadataImageLostFinding
+  | UnawaitedPropFinding
   | OffLevelFileFinding
   | ExposedTestingApiFinding
   | RenamedPairFinding

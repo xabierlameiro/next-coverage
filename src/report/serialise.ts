@@ -65,6 +65,18 @@ export type SerialisedDirectiveWithoutReason = {
  */
 export type SerialisedConstraint =
   | {
+      readonly kind: "unawaited-prop";
+      readonly entry: string;
+      readonly files: readonly {
+        readonly file: string;
+        readonly reads: readonly {
+          readonly prop: "params" | "searchParams";
+          readonly member: string;
+          readonly line: number;
+        }[];
+      }[];
+    }
+  | {
       readonly kind: "metadata-image-lost";
       readonly entry: string;
       readonly segments: readonly {
@@ -564,6 +576,15 @@ function serialiseLeak(leak: BoundaryLeak): SerialisedLeak {
  */
 function serialiseConstraint(finding: ConstraintFinding): SerialisedConstraint {
   switch (finding.kind) {
+    case "unawaited-prop":
+      return {
+        kind: "unawaited-prop",
+        entry: finding.entry,
+        files: finding.files.map(({ file, reads }) => ({
+          file,
+          reads: reads.map(({ prop, member, line }) => ({ prop, member, line })),
+        })),
+      };
     case "metadata-image-lost":
       return {
         kind: "metadata-image-lost",

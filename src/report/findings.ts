@@ -7,6 +7,7 @@ import type { ClassifiedEntry, CoverageResult, SuppressedChannel } from "./class
 import {
   constraintStatements,
   lostImageSentence,
+  unawaitedSentence,
   unmatchedSentence,
   unmatchedSubject,
 } from "./statements.js";
@@ -85,8 +86,8 @@ type Suggested = {
 
 /** The file each statement of a constraint is about; the configuration, for most. */
 function constraintFiles(finding: ConstraintFinding, index: number): readonly string[] {
-  // Each segment is a finding of its own, built where the others are.
-  if (finding.kind === "metadata-image-lost") return [];
+  // Each file is a finding of its own, built where the others are.
+  if (finding.kind === "metadata-image-lost" || finding.kind === "unawaited-prop") return [];
   if (finding.kind === "slot-mode") return finding.staticSlots.map((slot) => slot.directory);
   if (finding.kind === "unprefixed-asset") {
     return [finding.assets[index]?.file ?? finding.source, finding.source];
@@ -106,6 +107,12 @@ function constraintFindings(finding: ConstraintFinding): readonly {
     return finding.segments.map((segment) => ({
       message: `This file ${lostImageSentence(segment)}`,
       cited: [segment.file, segment.image],
+    }));
+  }
+  if (finding.kind === "unawaited-prop") {
+    return finding.files.map((each) => ({
+      message: `This file ${unawaitedSentence(each)}`,
+      cited: [each.file],
     }));
   }
   // Fixed in the segment rather than in the configuration, so each one is a finding of its own.

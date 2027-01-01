@@ -1,4 +1,4 @@
-import type { ConstraintFinding, LostImage } from "../collect/constraints.js";
+import type { ConstraintFinding, LostImage, UnawaitedFile } from "../collect/constraints.js";
 import type { Declaration } from "../collect/ledger.js";
 import { isPattern } from "../collect/path-revalidation.js";
 
@@ -39,6 +39,21 @@ export function unmatchedSubject({ value, type }: Declaration): string {
   return type === undefined ? value : `${value} (${type})`;
 }
 
+/** What a file reads off a promise, each member once, worded to follow the file's name. */
+export function unawaitedSentence({ reads }: UnawaitedFile): string {
+  const firstLines = new Map<string, number>();
+  for (const { prop, member, line } of reads) {
+    const name = `${prop}.${member}`;
+    if (!firstLines.has(name)) firstLines.set(name, line);
+  }
+  const members = [...firstLines].map(([name, line]) => `${name} (line ${line})`);
+  const shown = members.slice(0, 4);
+  const rest = members.length - shown.length;
+  const props = [...new Set(reads.map(({ prop }) => prop))].sort().join(" or ");
+  const outcome = members.length === 1 ? "it is undefined" : "they are undefined";
+  return `reads ${shown.join(", ")}${rest > 0 ? ` and ${rest} more` : ""} without awaiting ${props}, so ${outcome}`;
+}
+
 /** What a file loses by replacing `openGraph`, worded to follow the file's name. */
 export function lostImageSentence(segment: LostImage): string {
   const twitter =
@@ -57,6 +72,14 @@ export function lostImageSentence(segment: LostImage): string {
  */
 export function constraintStatements(finding: ConstraintFinding): readonly Statement[] {
   switch (finding.kind) {
+    case "unawaited-prop": {
+      const shown = finding.files.slice(0, 6);
+      const rest = finding.files.length - shown.length;
+      return [
+        ...shown.map((each) => ({ subject: each.file, said: unawaitedSentence(each) })),
+        ...(rest > 0 ? [{ said: `and ${rest} more` }] : []),
+      ];
+    }
     case "metadata-image-lost": {
       const shown = finding.segments.slice(0, 6);
       const rest = finding.segments.length - shown.length;

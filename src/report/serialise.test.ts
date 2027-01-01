@@ -255,6 +255,13 @@ describe("every constraint kind survives the contract", () => {
       source: "next.config.ts",
     },
     {
+      kind: "unawaited-prop",
+      entry: "file-conventions/route",
+      files: [
+        { file: "app/api/[id]/route.ts", reads: [{ prop: "params", member: "id", line: 4 }] },
+      ],
+    },
+    {
       kind: "metadata-image-lost",
       entry: "functions/generate-metadata",
       segments: [

@@ -6,6 +6,19 @@ entry from the Conventional Commits merged to `main`. The project follows
 the JSON contract. `schemaVersion` in the JSON output moves whenever its shape does, and the entry
 says so.
 
+## [0.7.0](https://github.com/xabierlameiro/next-coverage/compare/v0.6.2...v0.7.0) (2027-01-01)
+
+
+### Features
+
+* report pages that drop the inherited social image ([#107](https://github.com/xabierlameiro/next-coverage/issues/107)) ([8369d61](https://github.com/xabierlameiro/next-coverage/commit/8369d619f2f325919f5d01d2dd7061479814daa4))
+* report route props read without await ([#110](https://github.com/xabierlameiro/next-coverage/issues/110)) ([253a5c8](https://github.com/xabierlameiro/next-coverage/commit/253a5c8672db74a8a1e786014be0f50efeab2fff))
+
+
+### Bug Fixes
+
+* match revalidatePath the way Next.js does ([#109](https://github.com/xabierlameiro/next-coverage/issues/109)) ([11cc29b](https://github.com/xabierlameiro/next-coverage/commit/11cc29b1ed697e034d823eca7982fbb957d494b3))
+
 ## [0.6.2](https://github.com/xabierlameiro/next-coverage/compare/v0.6.1...v0.6.2) (2026-12-28)
 
 

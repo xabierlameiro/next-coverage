@@ -87,7 +87,8 @@ does not accept, and the end-to-end testing API turned on for every build rather
 
 **One reads where your files sit**: a proxy, middleware or instrumentation file outside the
 directory beside `app`, where the documentation places it. webpack loads none of them there, and
-Turbopack loads the middleware and the instrumentation hook but not the proxy.
+Turbopack loads the middleware and the instrumentation hook but not the proxy. It is a note rather
+than a warning where your scripts only run Turbopack and nothing is lost.
 
 **One reads what a nested segment inherits**: a page or layout whose own `openGraph` carries no
 `images`, below a segment that sets one. Next.js replaces the object whole, so the page is shared
@@ -114,7 +115,8 @@ path on disk, route groups included, so the finding gives the spelling that woul
 **The client boundary.** The module graph gives the client closure: every file declaring
 `'use client'` plus everything it reaches. A module importing `server-only` that the client side
 reaches is reported with the import chain that causes it. The graph joins files, not symbols, so a
-barrel can over-reach; the chain is printed in full so you can judge it.
+barrel can over-reach; the chain is printed in full so you can judge it. Where your scripts only
+run Turbopack and the package declares `sideEffects`, the barrel is read by name, as that build does.
 
 **What your build did with the claims the tool derived.** If the project holds a production build,
 the tool reads the manifests it left behind and says what the framework actually produced for a

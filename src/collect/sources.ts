@@ -197,6 +197,13 @@ export type ImportBinding = {
   readonly typeOnly: boolean;
 };
 
+/** Where a name a file exports without defining it comes from. */
+export type Reexport = {
+  readonly specifier: string;
+  readonly name: string;
+  readonly typeOnly: boolean;
+};
+
 /**
  * One reference from this file to another module, whatever syntax wrote it. A type-only reference
  * is kept and marked, never dropped: what it means depends on the question being asked, and only a
@@ -280,6 +287,11 @@ export type SourceFileRecord = {
   /** Every module this file references, in source order, with where each specifier resolved to. */
   readonly moduleReferences: readonly ModuleReference[];
   readonly exportedNames: readonly string[];
+  /**
+   * The names this file exports that another module defines, by the name it exports: written
+   * `export { a as b } from`, or imported and exported again. `*` stands for a whole namespace.
+   */
+  readonly reexports: ReadonlyMap<string, Reexport>;
   /**
    * The names this file exports as a type alias or an interface: the declarations the compiler
    * erases.
@@ -1626,6 +1638,8 @@ function parseFile(
     !keepsImports && (scriptKind === ts.ScriptKind.TS || scriptKind === ts.ScriptKind.TSX);
   let valueNames: ReadonlySet<string> | undefined;
   const exportedNames: string[] = [];
+  const reexports = new Map<string, Reexport>();
+  const exportedLocals: { readonly local: string; readonly exported: string }[] = [];
   const exportedTypeNames: string[] = [];
   /** Local names called inside a `try` that has a `catch`. A `try`/`finally` swallows nothing. */
   const calledUnderACatch = new Set<string>();
@@ -1794,7 +1808,19 @@ function parseFile(
       }
     } else if (ts.isExportDeclaration(node)) {
       if (node.exportClause && ts.isNamedExports(node.exportClause)) {
-        for (const element of node.exportClause.elements) exportedNames.push(element.name.text);
+        for (const element of node.exportClause.elements) {
+          exportedNames.push(element.name.text);
+          const name = (element.propertyName ?? element.name).text;
+          if (node.moduleSpecifier === undefined) {
+            exportedLocals.push({ local: name, exported: element.name.text });
+          } else if (ts.isStringLiteral(node.moduleSpecifier)) {
+            reexports.set(element.name.text, {
+              specifier: node.moduleSpecifier.text,
+              name,
+              typeOnly: node.isTypeOnly || element.isTypeOnly,
+            });
+          }
+        }
       }
       // `export * from` and `export { x } from` reach another module just as an import does.
       if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -1996,6 +2022,14 @@ function parseFile(
         NAVIGATION_SIGNALS.includes(binding.imported),
     );
 
+  for (const { local, exported } of exportedLocals) {
+    for (const [specifier, bindings] of imports) {
+      const binding = bindings.find((each) => each.local === local);
+      if (binding === undefined) continue;
+      reexports.set(exported, { specifier, name: binding.imported, typeOnly: binding.typeOnly });
+    }
+  }
+
   const testsDeclared = declaresTests(source);
   return {
     path,
@@ -2006,6 +2040,7 @@ function parseFile(
     modulesHeldUnread: [...modulesHeldUnread].sort(),
     moduleReferences,
     exportedNames,
+    reexports,
     exportedTypeNames,
     calledUnderACatch: [...calledUnderACatch].sort(),
     topLevelUses: topLevelUsesOf(source),

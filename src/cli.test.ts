@@ -127,8 +127,13 @@ describe("when no surface could be derived", () => {
     expect(github.stdout).toMatch(/^::error /);
   });
 
-  it("should return the same status under --findings", () => {
-    expect(run(projectWithoutNext(), "--findings").status).toBe(EXIT.surfaceUnavailable);
+  it("should return the same status under --inventory", () => {
+    expect(run(projectWithoutNext(), "--inventory").status).toBe(EXIT.surfaceUnavailable);
+  });
+
+  it("should print the same under --findings as under no flag", () => {
+    const root = projectWithoutNext();
+    expect(run(root, "--findings")).toEqual(run(root));
   });
 
   /**
@@ -150,7 +155,7 @@ describe("when no surface could be derived", () => {
     const reason = (JSON.parse(run(root, "--json").stdout) as { surfaceUnavailable: string })
       .surfaceUnavailable;
     expect(run(root).stdout).toContain(reason);
-    expect(run(root, "--findings").stdout).toContain(reason);
+    expect(run(root, "--inventory").stdout).toContain(reason);
   });
 });
 

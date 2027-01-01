@@ -34,7 +34,7 @@ function run(args: readonly string[]): ExitStatus {
   // Colour is a courtesy for humans; piped output stays plain, and JSON never carries it.
   const { output } = invocation;
   const colour =
-    output === "report" || output === "findings" ? process.stdout.isTTY === true : false;
+    output === "findings" || output === "inventory" ? process.stdout.isTTY === true : false;
   const analysis = analyse(
     invocation.target,
     invocation.preset === "strict" ? { preset: "strict" } : {},
@@ -83,7 +83,7 @@ function run(args: readonly string[]): ExitStatus {
     return status;
   }
 
-  const render = output === "findings" ? renderFindings : renderReport;
+  const render = output === "inventory" ? renderReport : renderFindings;
   process.stdout.write(render(analysis.result, options));
   return status;
 }

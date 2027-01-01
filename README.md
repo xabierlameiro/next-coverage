@@ -7,15 +7,37 @@
 
 **Reads a Next.js App Router project against the documentation its installed `next` ships.** It
 reports what the framework will not do the way your code expects: a `middleware.ts` it never
-loads, a cache tag nothing refreshes, a redirect that shadows a page. Beside that, it lists which
-documented APIs you use, where, and the ones a condition in your code makes relevant.
+loads, a page that loses its social image, a redirect that shadows a page. Beside that, it suggests
+the documented APIs a condition in your code makes relevant.
 
 ```bash
 npx next-coverage            # in the directory of a Next.js app
 npx next-coverage path/to/app
 ```
 
-Every Next.js API lands in one of three buckets:
+```text
+Warnings (2)
+  file-conventions
+    route.js
+      params and searchParams are promises, so a member read before awaiting them is undefined, and a production server does not log it
+        app/api/orders/[id]/route.ts reads params.id (line 2) without awaiting params, so it is undefined
+  functions
+    generateMetadata
+      nested metadata replaces openGraph whole, so these files drop the social image set above them
+        app/blog/[slug]/page.tsx sets openGraph without images, which drops the image from app/layout.tsx, and the Twitter card has none either
+
+Notes (1)
+  config
+    serverExternalPackages
+      serverExternalPackages names 1 package the manifest does not declare: ssh2
+        next.config.ts
+```
+
+A warning is where Next.js does something other than what the code asks. A note changes nothing in
+the running app, or is only something to consider. After them come the suggestions, and a summary that
+says what was checked and what could not be read.
+
+Behind that, every Next.js API lands in one of three buckets, which `--inventory` lists in full:
 
 | Bucket | Meaning |
 | --- | --- |
@@ -134,20 +156,17 @@ npx next-coverage --strict   # also the observed ones and the six above
 The report always states how many suggestions the active preset withheld, so a silent cap cannot
 read as an absence of findings.
 
-## Only what it found
+## The whole inventory
 
-The full report leads with the inventory: every API in use, and where. To see only what you could
-act on:
+The default report reduces what you already use to its counts. To list every API in use, where, and
+the client code behind each route:
 
 ```bash
-npx next-coverage --findings            # the findings, without the inventory
-npx next-coverage --strict --findings
+npx next-coverage --inventory
 ```
 
-It prints the warnings first, then the notes, then what would apply. A warning is where Next.js does
-something other than what the code asks; a note changes nothing in the running app, or is only
-something to consider. It drops the inventory and says how many entries it did not print. The wording of a finding is identical in
-both renderings.
+Until 0.7 that was what no flag printed. `--findings` is now the default and still accepted, so a
+script passing it prints the same report. A finding is worded the same in both.
 
 ## Suppressing a finding
 

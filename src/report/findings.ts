@@ -134,6 +134,18 @@ function constraintFindings(finding: ConstraintFinding): readonly {
   );
 }
 
+/** How many findings hang off an entry, suggestions aside. The same ones `listFindings` lists. */
+export function countAttached(entry: ClassifiedEntry): number {
+  const { unmatched, leaks, directivesWithoutReason, constraints } = entry;
+  const declared = unmatched?.declarations.length ?? 0;
+  return (
+    (unmatched?.option === undefined ? declared : Math.min(declared, 1)) +
+    (leaks?.items.length ?? 0) +
+    (directivesWithoutReason?.items.length ?? 0) +
+    (constraints?.items.flatMap(constraintFindings).length ?? 0)
+  );
+}
+
 function entryFindings(entry: ClassifiedEntry, roots: RunRoots): Finding[] {
   const found: Finding[] = [];
   const add = (

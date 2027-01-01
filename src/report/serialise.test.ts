@@ -312,7 +312,8 @@ describe("every constraint kind survives the contract", () => {
     const published = serialisedFindings();
     for (const [index, source] of FINDINGS.entries()) {
       // Field for field against the internal finding: a key the switch forgot fails here.
-      expect(published[index]).toEqual(source);
+      const severity = source.kind === "restates-default" ? "note" : "warning";
+      expect(published[index]).toEqual({ ...source, severity });
     }
   });
 
@@ -349,6 +350,62 @@ describe("a revalidated path that matches nothing", () => {
       OPTIONS,
     );
     expect(report.entries[0]?.unmatched?.declarations).toEqual([declaration]);
+  });
+
+  it("should publish the level of every finding", () => {
+    const [published] = serialiseReport(
+      {
+        ...BASE_RESULT,
+        entries: [
+          {
+            id: "config/next-config-js/serverExternalPackages",
+            domain: "config",
+            title: "serverExternalPackages",
+            docs: DOCS,
+            bucket: "used",
+            evidence: ["next.config.ts"],
+            unmatched: {
+              note: "n",
+              option: "serverExternalPackages",
+              declarations: [{ value: "ssh2", files: ["next.config.ts"] }],
+            },
+            leaks: { note: "n", items: [{ module: "a.ts", specifier: "fs", chain: ["a.ts"] }] },
+            directivesWithoutReason: {
+              note: "n",
+              items: [{ module: "b.tsx", exclusiveModules: 1 }],
+            },
+            constraints: {
+              note: "n",
+              items: [
+                {
+                  kind: "restates-default",
+                  entry: "config/next-config-js/serverExternalPackages",
+                  option: "serverExternalPackages",
+                  packages: ["sharp"],
+                  whatNextDoes: "keeps external",
+                  source: "next.config.ts",
+                },
+                {
+                  kind: "off-level-file",
+                  entry: "file-conventions/proxy",
+                  level: "src",
+                  source: "proxy.ts",
+                  readByTurbopack: false,
+                },
+              ],
+            },
+          },
+        ],
+      },
+      OPTIONS,
+    ).entries;
+    expect(published?.unmatched?.declarations).toMatchObject([{ value: "ssh2", level: "note" }]);
+    expect(published?.leaks?.items).toMatchObject([{ level: "warning" }]);
+    expect(published?.directivesWithoutReason).toMatchObject([{ level: "note" }]);
+    expect(published?.constraints?.items).toMatchObject([
+      { severity: "note" },
+      { severity: "warning", level: "src" },
+    ]);
   });
 });
 

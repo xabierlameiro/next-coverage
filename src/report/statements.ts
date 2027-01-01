@@ -34,6 +34,15 @@ function spelled({ path, type }: { readonly path: string; readonly type?: string
   return type === undefined ? `'${path}' without a type` : `'${path}' with type '${type}'`;
 }
 
+/** The packages an option lists and the manifest does not declare, as one sentence. */
+export function undeclaredSentence(option: string, packages: readonly Declaration[]): string {
+  const names = packages.map(({ value }) => value);
+  const shown = names.slice(0, 6).join(", ");
+  const rest = names.length > 6 ? ` and ${names.length - 6} more` : "";
+  const count = names.length === 1 ? "1 package" : `${names.length} packages`;
+  return `${option} names ${count} the manifest does not declare: ${shown}${rest}`;
+}
+
 /** The declaration as the project wrote it. */
 export function unmatchedSubject({ value, type }: Declaration): string {
   return type === undefined ? value : `${value} (${type})`;

@@ -4,10 +4,12 @@ import type { Reason } from "../catalog/types.js";
 import type { ConstraintFinding } from "../collect/constraints.js";
 import { IMPORT_CHAIN } from "../collect/suppressions.js";
 import type { ClassifiedEntry, CoverageResult, SuppressedChannel } from "./classify.js";
+import { type Level, levelOf } from "./levels.js";
 import {
   constraintStatements,
   lostImageSentence,
   unawaitedSentence,
+  undeclaredSentence,
   unmatchedSentence,
   unmatchedSubject,
 } from "./statements.js";
@@ -21,11 +23,7 @@ export type Finding = {
   readonly rule: string;
   /** The JSON field it comes from, or `would-apply`. */
   readonly kind: SuppressedChannel | "removedOptions" | "build";
-  /**
-   * `warning` where the code and the framework disagree, `note` for something to consider. Never
-   * an error: a finding does not fail a run here, and must not fail one through another tool.
-   */
-  readonly level: "warning" | "note";
+  readonly level: Level;
   readonly title: string;
   readonly message: string;
   /** Relative to the repository, with forward slashes. The first is the one it is shown at. */
@@ -156,7 +154,7 @@ function entryFindings(entry: ClassifiedEntry, roots: RunRoots): Finding[] {
       add(
         {
           kind,
-          level: "note",
+          level: levelOf({ channel: "suggestion" }),
           message: [reason.note, reason.gain].filter((line) => line !== "").join("\n"),
         },
         cited,
@@ -166,25 +164,42 @@ function entryFindings(entry: ClassifiedEntry, roots: RunRoots): Finding[] {
 
   for (const finding of entry.constraints?.items ?? []) {
     for (const { message, cited } of constraintFindings(finding)) {
-      // Restating a default changes nothing the framework does, so there is nothing to warn of.
-      const level = finding.kind === "restates-default" ? "note" : "warning";
+      const level = levelOf({ channel: "constraints", finding });
       add({ kind: "constraints", level, message }, cited);
     }
   }
   for (const leak of entry.leaks?.items ?? []) {
     const chain = leak.chain.length > 1 ? [leak.chain.join(IMPORT_CHAIN)] : [];
     const message = [`${entry.leaks?.note}: imports ${leak.specifier}`, ...chain].join("\n");
-    add({ kind: "leaks", level: "warning", message }, [leak.module, ...leak.chain]);
+    add({ kind: "leaks", level: levelOf({ channel: "leaks" }), message }, [
+      leak.module,
+      ...leak.chain,
+    ]);
   }
-  for (const declaration of entry.unmatched?.declarations ?? []) {
+  const { option, declarations = [] } = entry.unmatched ?? {};
+  // One edit to one list, however many packages it names.
+  const [first] = option === undefined ? [] : declarations;
+  if (option !== undefined && first !== undefined) {
+    add(
+      {
+        kind: "unmatched",
+        level: levelOf({ channel: "unmatched", declaration: first, option }),
+        message: undeclaredSentence(option, declarations),
+      },
+      declarations.flatMap(({ files }) => files),
+    );
+  }
+  for (const declaration of option === undefined ? declarations : []) {
     const more = unmatchedSentence(declaration);
     const said = `${unmatchedSubject(declaration)}: ${entry.unmatched?.note}`;
     const message = more === undefined ? said : `${said}. ${more}`;
-    add({ kind: "unmatched", level: declaration.level ?? "warning", message }, declaration.files);
+    const level = levelOf({ channel: "unmatched", declaration, option });
+    add({ kind: "unmatched", level, message }, declaration.files);
   }
   for (const directive of entry.directivesWithoutReason?.items ?? []) {
     const message = entry.directivesWithoutReason?.note ?? "";
-    add({ kind: "directivesWithoutReason", level: "note", message }, [directive.module]);
+    const level = levelOf({ channel: "directivesWithoutReason" });
+    add({ kind: "directivesWithoutReason", level, message }, [directive.module]);
   }
   if (entry.bucket === "would-apply") suggest("would-apply", entry);
   if (entry.alsoWouldApply !== undefined) suggest("alsoWouldApply", entry.alsoWouldApply);
@@ -201,7 +216,7 @@ export function listFindings(result: CoverageResult, roots: RunRoots): readonly 
     found.push({
       rule: UNATTACHED_RULES.removedOption.id,
       kind: "removedOptions",
-      level: "warning",
+      level: levelOf({ channel: "removedOptions" }),
       title: UNATTACHED_RULES.removedOption.title,
       message: `${removed.option} is set, and Next.js ${removed.removedIn} removed it, so the build ignores it: ${removed.migration}`,
       files: locate([removed.source], roots),
@@ -211,7 +226,7 @@ export function listFindings(result: CoverageResult, roots: RunRoots): readonly 
     found.push({
       rule: UNATTACHED_RULES.build.id,
       kind: "build",
-      level: "warning",
+      level: levelOf({ channel: "build" }),
       title: UNATTACHED_RULES.build.title,
       message: `${contrast.route}: expected ${contrast.expected}\nthe build recorded it ${contrast.recorded}`,
       files: locate([contrast.source], roots),

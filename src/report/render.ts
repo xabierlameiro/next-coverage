@@ -3,7 +3,13 @@ import { SUPPRESSIONS_FILE } from "../collect/suppressions.js";
 import type { StopReason } from "../types.js";
 import type { ClassifiedEntry, CoverageResult, SkippedLink } from "./classify.js";
 import { spellingControls } from "./control-characters.js";
-import { constraintStatements, unmatchedSentence, unmatchedSubject } from "./statements.js";
+import { byLevel, constraintsAt, type Level, unmatchedAt } from "./levels.js";
+import {
+  constraintStatements,
+  undeclaredSentence,
+  unmatchedSentence,
+  unmatchedSubject,
+} from "./statements.js";
 
 export type RenderOptions = {
   readonly colour: boolean;
@@ -79,6 +85,8 @@ function renderReopening(
   return [`      ${paint(sentence, DIM, options.colour)}`];
 }
 
+const LEVELS: readonly Level[] = ["warning", "note"];
+
 const BUCKET_TITLES = {
   used: "Used",
   "would-apply": "Would apply",
@@ -108,8 +116,18 @@ function renderGroup(
       lines.push(...renderArgument(entry.gain, entry.docs.url, options));
       lines.push(...renderReopening(entry.reopenedFrom, options));
     }
-    if (entry.unmatched) {
-      const { note, declarations } = entry.unmatched;
+    if (entry.unmatched?.option !== undefined) {
+      const { option, declarations } = entry.unmatched;
+      lines.push(`      ${undeclaredSentence(option, declarations)}`);
+      for (const file of new Set(declarations.flatMap(({ files }) => files))) {
+        lines.push(`        ${paint(file, DIM, options.colour)}`);
+      }
+    } else if (entry.unmatched) {
+      const { note } = entry.unmatched;
+      // Warnings first, so that none is among the ones only counted.
+      const declarations = LEVELS.flatMap(
+        (level) => unmatchedAt(entry.unmatched, level)?.declarations ?? [],
+      );
       lines.push(`      ${paint(note, DIM, options.colour)}`);
       for (const declaration of declarations.slice(0, 6)) {
         const where = declaration.files[0] ?? "";
@@ -155,8 +173,9 @@ function renderGroup(
         lines.push(`        ${paint(`and ${items.length - 6} more`, DIM, options.colour)}`);
       }
     }
-    if (entry.constraints) {
-      const { note, items } = entry.constraints;
+    for (const { note, items } of LEVELS.flatMap(
+      (level) => constraintsAt(entry.constraints, level) ?? [],
+    )) {
       lines.push(`      ${paint(note, DIM, options.colour)}`);
       for (const statement of items.flatMap(constraintStatements)) {
         const said = paint(statement.said, DIM, options.colour);
@@ -682,25 +701,37 @@ export function renderFindings(analysed: CoverageResult, asked: RenderOptions): 
   }
 
   const found = result.entries.filter(hasFinding);
-  const wouldApply = found.filter((entry) => entry.bucket === "would-apply");
-  // Everything else got in through a channel, so the channel is the finding and the evidence
-  // underneath it is the inventory this view exists to leave out.
-  const attached = found.filter((entry) => entry.bucket !== "would-apply");
-
-  if (wouldApply.length > 0) {
-    lines.push(
-      `${paint(BUCKET_TITLES["would-apply"], BOLD, options.colour)} (${wouldApply.length})`,
-    );
-    lines.push(...renderGroup(wouldApply, options, true));
+  const parts = found.map(byLevel);
+  const section = (title: string, entries: readonly ClassifiedEntry[], more: string[] = []) => {
+    const count = entries.length + more.length;
+    if (count === 0) return;
+    lines.push(`${paint(title, BOLD, options.colour)} (${count})`);
+    lines.push(...renderGroup(entries, options, true));
+    if (more.length > 0) {
+      lines.push(`  ${paint("removed options", DIM, options.colour)}`);
+      for (const line of more) lines.push(`    ${line}`);
+    }
     lines.push("");
-  }
-  if (attached.length > 0) {
-    lines.push(`${paint("Findings on APIs in use", BOLD, options.colour)} (${attached.length})`);
-    lines.push(...renderGroup(attached, options, false));
-    lines.push("");
-  }
+  };
 
-  lines.push(...renderContrast(result, options));
+  section(
+    "Warnings",
+    parts.flatMap(({ warnings }) => warnings ?? []),
+    removedOptionNotes(result.removedOptions),
+  );
+  // A route the build recorded otherwise is a warning too. With none, the section only discloses.
+  const contrast = renderContrast(result, options);
+  const disagreed = result.contrast.findings.length > 0;
+  if (disagreed) lines.push(...contrast);
+  section(
+    "Notes",
+    parts.flatMap(({ notes }) => notes ?? []),
+  );
+  section(
+    BUCKET_TITLES["would-apply"],
+    parts.flatMap(({ suggestions }) => suggestions ?? []),
+  );
+  if (!disagreed) lines.push(...contrast);
 
   const silent = result.entries.length - found.length;
   const notes: string[] = [];
@@ -729,7 +760,6 @@ export function renderFindings(analysed: CoverageResult, asked: RenderOptions): 
   if (unfollowed !== undefined) notes.push(unfollowed);
   const skipped = skippedLinksNote(result.skippedLinks);
   if (skipped !== undefined) notes.push(skipped);
-  notes.push(...removedOptionNotes(result.removedOptions));
   if (result.withheldTags > 0) {
     notes.push(
       `${plural(result.withheldTags, "tag is", "tags are")} not reported as unmatched, because a tag passed by value on the other side could name ${result.withheldTags === 1 ? "it" : "them"}`,

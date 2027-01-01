@@ -222,6 +222,31 @@ describe("listing findings one by one", () => {
     expect(found[0]?.files).toEqual(["apps/web/app/a/route.ts"]);
   });
 
+  it("should give the packages an option names and nobody declares one note", () => {
+    const declarations = Array.from({ length: 31 }, (_, index) => ({
+      value: `@esbuild/p${index}`,
+      files: ["next.config.ts"],
+    }));
+    const option = "serverExternalPackages";
+    const leftover = entry({
+      id: `config/next-config-js/${option}`,
+      unmatched: { note: "n", option, declarations },
+    });
+    const orphan = entry({
+      id: "functions/cacheTag",
+      unmatched: { note: "n", declarations: [{ value: "news", files: ["lib/a.ts"] }] },
+    });
+    const found = listFindings(resultOf([leftover, orphan]), RUN);
+    expect(found.map(({ level, rule }) => [level, rule])).toEqual([
+      ["warning", "functions/cacheTag"],
+      ["note", `config/next-config-js/${option}`],
+    ]);
+    expect(found[1]?.message).toBe(
+      "serverExternalPackages names 31 packages the manifest does not declare: @esbuild/p0, @esbuild/p1, @esbuild/p2, @esbuild/p3, @esbuild/p4, @esbuild/p5 and 25 more",
+    );
+    expect(found[1]?.files).toEqual(["apps/web/next.config.ts"]);
+  });
+
   it("should take the level of a revalidated path from what it can leave stale", () => {
     const path = (level: "warning" | "note") => ({
       value: "/blog/[slug]",

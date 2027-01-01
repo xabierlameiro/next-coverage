@@ -82,11 +82,21 @@ describe("listing findings one by one", () => {
   });
 
   it("should name files from the repository, and put what is contradicted first", () => {
-    const found = listFindings(resultOf([SUGGESTION, ORPHANS]), RUN);
+    const stale = entry({
+      id: "functions/revalidatePath",
+      unmatched: {
+        note: "n",
+        declarations: [
+          { value: "/a", files: ["lib/a.ts"], level: "warning" },
+          { value: "/b", files: ["lib/a.ts", "app/[id]/page.tsx"], level: "warning" },
+        ],
+      },
+    });
+    const found = listFindings(resultOf([SUGGESTION, stale]), RUN);
     expect(found.map(({ rule, level, files }) => ({ rule, level, files }))).toEqual([
-      { rule: "functions/cacheTag", level: "warning", files: ["apps/web/lib/a.ts"] },
+      { rule: "functions/revalidatePath", level: "warning", files: ["apps/web/lib/a.ts"] },
       {
-        rule: "functions/cacheTag",
+        rule: "functions/revalidatePath",
         level: "warning",
         files: ["apps/web/lib/a.ts", "apps/web/app/[id]/page.tsx"],
       },
@@ -232,19 +242,45 @@ describe("listing findings one by one", () => {
       id: `config/next-config-js/${option}`,
       unmatched: { note: "n", option, declarations },
     });
-    const orphan = entry({
-      id: "functions/cacheTag",
-      unmatched: { note: "n", declarations: [{ value: "news", files: ["lib/a.ts"] }] },
+    const stale = entry({
+      id: "functions/revalidatePath",
+      unmatched: {
+        note: "n",
+        declarations: [{ value: "/news", files: ["lib/a.ts"], level: "warning" }],
+      },
     });
-    const found = listFindings(resultOf([leftover, orphan]), RUN);
+    const found = listFindings(resultOf([leftover, stale]), RUN);
     expect(found.map(({ level, rule }) => [level, rule])).toEqual([
-      ["warning", "functions/cacheTag"],
+      ["warning", "functions/revalidatePath"],
       ["note", `config/next-config-js/${option}`],
     ]);
     expect(found[1]?.message).toBe(
       "serverExternalPackages names 31 packages the manifest does not declare: @esbuild/p0, @esbuild/p1, @esbuild/p2, @esbuild/p3, @esbuild/p4, @esbuild/p5 and 25 more",
     );
     expect(found[1]?.files).toEqual(["apps/web/next.config.ts"]);
+  });
+
+  it("should list a tag with no counterpart as a note", () => {
+    const found = listFindings(resultOf([ORPHANS]), RUN);
+    expect(found.map(({ level }) => level)).toEqual(["note", "note"]);
+  });
+
+  it("should say which of two entry files each bundler loads", () => {
+    const item = constraint({
+      kind: "off-level-file",
+      entry: "file-conventions/proxy",
+      source: "proxy.ts",
+      level: "src",
+      readByTurbopack: true,
+      beside: "src/proxy.ts",
+    });
+    const used = entry({
+      id: "file-conventions/proxy",
+      constraints: { note: "n", items: [item] },
+    });
+    expect(listFindings(resultOf([used]), RUN)[0]?.message).toContain(
+      "where src/proxy.ts is: webpack loads that one and Turbopack loads this one",
+    );
   });
 
   it("should take the level of a revalidated path from what it can leave stale", () => {
@@ -334,7 +370,7 @@ describe("the SARIF log", () => {
     expect(run?.results).toHaveLength(2);
     expect(run?.results[0]).toMatchObject({
       ruleId: "functions/cacheTag",
-      level: "warning",
+      level: "note",
       locations: [
         {
           physicalLocation: {

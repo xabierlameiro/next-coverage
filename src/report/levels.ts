@@ -15,8 +15,6 @@ export type Found =
   | {
       readonly channel: "unmatched";
       readonly declaration: Declaration;
-      /** The option naming it, where it is a package the manifest does not declare. */
-      readonly option: string | undefined;
     }
   | {
       readonly channel:
@@ -34,8 +32,10 @@ export function levelOf(found: Found): Level {
       // Restating a default changes nothing the framework does, so there is nothing to warn of.
       return found.finding.kind === "restates-default" ? "note" : "warning";
     case "unmatched":
-      // An option naming a package the project does not have leaves the build as it was.
-      return found.option === undefined ? (found.declaration.level ?? "warning") : "note";
+      // Only a path says what its miss leaves stale. A package the project does not have leaves the
+      // build as it was, and a tag with no counterpart is mostly data left to expire: of 30 judged in
+      // `corpus/value/`, 4 had an effect anyone could see.
+      return found.declaration.level ?? "note";
     case "directivesWithoutReason":
     case "suggestion":
       return "note";
@@ -66,9 +66,8 @@ export function constraintsAt(
 
 export function unmatchedAt(unmatched: Unmatched | undefined, level: Level): Unmatched | undefined {
   if (unmatched === undefined) return undefined;
-  const { option } = unmatched;
   const declarations = unmatched.declarations.filter(
-    (declaration) => levelOf({ channel: "unmatched", declaration, option }) === level,
+    (declaration) => levelOf({ channel: "unmatched", declaration }) === level,
   );
   return declarations.length === 0 ? undefined : { ...unmatched, declarations };
 }

@@ -281,6 +281,9 @@ export type ExposedTestingApiFinding = {
  * the pages place it. Measured on 16.2.6 and 16.5.2, building and starting a project with the file
  * at the root beside `src/app` and in `src` beside a root `app`: webpack loads none of the three
  * there, and Turbopack loads the middleware and the instrumentation hook but not the proxy.
+ *
+ * With a file in both places, measured on 16.2.0 and 16.5.3, webpack still loads the one at the
+ * level, and Turbopack loads the one at the root whichever of the two that is, the proxy included.
  */
 export type OffLevelFileFinding = {
   readonly kind: "off-level-file";
@@ -290,6 +293,8 @@ export type OffLevelFileFinding = {
   /** Where the pages place it, as a path under the project root; empty for the root itself. */
   readonly level: string;
   readonly readByTurbopack: boolean;
+  /** Another file of the same kind, in the place the pages give. */
+  readonly beside?: string;
 };
 
 /** A file whose own `openGraph` replaces one that carried an image. */
@@ -1865,18 +1870,26 @@ export function buildOffLevelFiles(
   if (!(Object.keys(OFF_LEVEL_ENTRIES) as EntryFileKind[]).some(documented)) {
     return { findings: [], checked: 0 };
   }
+  const atLevel = (kind: EntryFileKind) =>
+    entryFilesOf(kind, placement.pageExtensions, placement.level, false)
+      .map((segments) => join(placement.root, ...segments))
+      .find((path) => existsSync(path));
   const findings = offLevelEntryFiles(placement.pageExtensions, placement.level)
     .filter((candidate) => documented(candidate.kind))
     .map((candidate) => ({ ...candidate, path: join(placement.root, ...candidate.segments) }))
     .filter((candidate) => existsSync(candidate.path))
-    .map(
-      (candidate): OffLevelFileFinding => ({
+    .map((candidate): OffLevelFileFinding => {
+      const beside = atLevel(candidate.kind);
+      return {
         kind: "off-level-file",
         entry: OFF_LEVEL_ENTRIES[candidate.kind],
         source: candidate.path,
         level: placement.level.join("/"),
-        readByTurbopack: candidate.readByTurbopack,
-      }),
-    );
+        // Off a level under the root is the root, which Turbopack prefers.
+        readByTurbopack:
+          beside === undefined ? candidate.readByTurbopack : placement.level.length > 0,
+        ...(beside === undefined ? {} : { beside }),
+      };
+    });
   return { findings, checked: 1 };
 }

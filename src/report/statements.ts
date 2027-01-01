@@ -147,7 +147,9 @@ export function constraintStatements(finding: ConstraintFinding): readonly State
         {
           subject: finding.source,
           said: finding.readByTurbopack
-            ? `sits outside ${level}, where the page places it: webpack ignores it there and Turbopack loads it`
+            ? finding.beside !== undefined
+              ? `sits outside ${level}, where ${finding.beside} is: webpack loads that one and Turbopack loads this one`
+              : `sits outside ${level}, where the page places it: webpack ignores it there and Turbopack loads it`
             : `sits outside ${level}, where the page places it, and neither bundler loads it there`,
         },
       ];

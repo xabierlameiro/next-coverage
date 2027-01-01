@@ -67,7 +67,7 @@ export type Declaration = {
   readonly files: readonly string[];
   /** The type a `revalidatePath` call passes. */
   readonly type?: string;
-  /** Whether what it misses can stay stale. A declaration without one is a warning. */
+  /** Whether what it misses can stay stale. A declaration without one is a note. */
   readonly level?: "warning" | "note";
   /** How a `revalidatePath` call that matches nothing would match the route it names. */
   readonly wouldMatch?: readonly { readonly path: string; readonly type?: string }[];
@@ -252,7 +252,9 @@ export function buildLedger(
 
   // Tagging a fetch is the other way to produce a tag, and a ledger that ignored it would
   // report every legacy-tagged project as invalidating tags that do not exist.
+  // A test that expects a call with these options writes them too, and tags nothing.
   for (const file of sources.files) {
+    if (file.isTest) continue;
     const { literals, unresolved: skipped } = tagsIn(file, file.fetchTags, settle);
     unresolved += skipped;
     unreadProduced += skipped;

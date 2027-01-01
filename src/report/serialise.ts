@@ -153,6 +153,7 @@ export type SerialisedConstraint =
       readonly source: string;
       readonly level: string;
       readonly readByTurbopack: boolean;
+      readonly beside?: string;
     }
   | {
       readonly kind: "exposed-testing-api";
@@ -553,16 +554,13 @@ function serialiseSilence(silence: Silence): SerialisedSilence {
   }
 }
 
-function serialiseDeclaration(
-  declaration: Declaration,
-  option: string | undefined,
-): SerialisedDeclaration {
+function serialiseDeclaration(declaration: Declaration): SerialisedDeclaration {
   const { value, files, type, wouldMatch } = declaration;
   return {
     value,
     files,
     ...(type === undefined ? {} : { type }),
-    level: levelOf({ channel: "unmatched", declaration, option }),
+    level: levelOf({ channel: "unmatched", declaration }),
     ...(wouldMatch === undefined
       ? {}
       : {
@@ -691,6 +689,7 @@ function serialiseConstraint(finding: ConstraintFinding): SerialisedConstraint {
         source: finding.source,
         level: finding.level,
         readByTurbopack: finding.readByTurbopack,
+        ...(finding.beside === undefined ? {} : { beside: finding.beside }),
       };
     case "exposed-testing-api":
       return {
@@ -772,9 +771,7 @@ function serialiseEntry(entry: ClassifiedEntry): SerialisedEntry {
       : {
           unmatched: {
             note: entry.unmatched.note,
-            declarations: entry.unmatched.declarations.map((declaration) =>
-              serialiseDeclaration(declaration, entry.unmatched?.option),
-            ),
+            declarations: entry.unmatched.declarations.map(serialiseDeclaration),
           },
         }),
     ...(entry.leaks === undefined

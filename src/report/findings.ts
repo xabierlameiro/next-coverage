@@ -195,7 +195,7 @@ function entryFindings(entry: ClassifiedEntry, roots: RunRoots): Finding[] {
     add(
       {
         kind: "unmatched",
-        level: levelOf({ channel: "unmatched", declaration: first, option }),
+        level: levelOf({ channel: "unmatched", declaration: first }),
         message: undeclaredSentence(option, declarations),
       },
       declarations.flatMap(({ files }) => files),
@@ -205,7 +205,7 @@ function entryFindings(entry: ClassifiedEntry, roots: RunRoots): Finding[] {
     const more = unmatchedSentence(declaration);
     const said = `${unmatchedSubject(declaration)}: ${entry.unmatched?.note}`;
     const message = more === undefined ? said : `${said}. ${more}`;
-    const level = levelOf({ channel: "unmatched", declaration, option });
+    const level = levelOf({ channel: "unmatched", declaration });
     add({ kind: "unmatched", level, message }, declaration.files);
   }
   for (const directive of entry.directivesWithoutReason?.items ?? []) {

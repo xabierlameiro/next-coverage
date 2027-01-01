@@ -1,6 +1,9 @@
+import type { Resolved } from "../types.js";
 import type { LostImage, MetadataImageLostFinding, UnreadReading } from "./constraints.js";
 import type { ConventionName } from "./conventions.js";
 import type { MetadataObject } from "./metadata-objects.js";
+import { createMetadataReader } from "./metadata-values.js";
+import type { Bundler } from "./project.js";
 import type { RouteNode, RouteTree } from "./routes.js";
 import type { SourceIndex } from "./sources.js";
 
@@ -72,6 +75,10 @@ type Below = {
  * `opengraph-image` file in a segment above, and nothing is logged. An image file in the declaring
  * segment itself is still served.
  *
+ * Webpack serves one more: it hands the image file of a directory to the segments directly below it
+ * as well, so a layout there keeps the image Turbopack drops. Built on both versions, route groups
+ * included. That layout is reported only where every build is known to run Turbopack.
+ *
  * A layout is one of them only where a page below it is left without an image. One whose every page
  * declares its own loses nothing anybody is served.
  *
@@ -81,6 +88,7 @@ export function buildMetadataInheritance(
   tree: RouteTree,
   sources: SourceIndex,
   entries: ReadonlySet<string>,
+  bundlers: Resolved<ReadonlySet<Bundler>>,
 ): {
   readonly findings: readonly MetadataImageLostFinding[];
   readonly checked: number;
@@ -88,10 +96,19 @@ export function buildMetadataInheritance(
 } {
   if (!entries.has(METADATA_ENTRY)) return { findings: [], checked: 0, unread: [] };
 
+  const handsDown = bundlers.status !== "resolved" || bundlers.value.has("webpack");
   const segments: LostImage[] = [];
   const unreadFiles = new Set<string>();
   // A file the scan does not hold, such as an MDX page, may export metadata nobody read.
-  const metadataOf = (file: string) => sources.byPath.get(file)?.metadataObjects ?? [UNREAD];
+  const follow = createMetadataReader(sources);
+  const followed = new Map<string, readonly MetadataObject[]>();
+  const metadataOf = (file: string): readonly MetadataObject[] => {
+    const written = sources.byPath.get(file)?.metadataObjects ?? [UNREAD];
+    if (written.every((object) => object.openGraph !== "unread")) return written;
+    const known = followed.get(file) ?? follow(file) ?? written;
+    followed.set(file, known);
+    return known.some((object) => object.openGraph === "unread") ? written : known;
+  };
 
   const onlySignals = (file: string) => sources.byPath.get(file)?.defaultExportOnlySignals ?? false;
 
@@ -121,12 +138,18 @@ export function buildMetadataInheritance(
     inherited: Inherited,
     node: RouteNode,
     role: "layout" | "page",
+    imageFile: (name: ConventionName) => string | undefined,
   ): void => {
     const { openGraph } = inherited;
-    if (openGraph === "none" || activeFile(node, "opengraph-image") !== undefined) return;
+    if (openGraph === "none" || imageFile("opengraph-image") !== undefined) return;
     const objects = metadataOf(file);
     const dropping = objects.filter((object) => object.openGraph === "without-images");
-    if (dropping.length === 0) {
+    // A page that sets an image on one path and not on another has its fallback in the second: an
+    // expired link, a missing record. Vulptik/pixb is one.
+    const mayHoldOne = objects.some(
+      ({ openGraph }) => openGraph === "unread" || openGraph === "with-images",
+    );
+    if (dropping.length === 0 || mayHoldOne) {
       if (objects.some((object) => object.openGraph === "unread")) unreadFiles.add(file);
       return;
     }
@@ -143,7 +166,7 @@ export function buildMetadataInheritance(
     // With no image of its own, the Twitter card falls back to the Open Graph one, which is gone.
     const twitter = below.ownTwitter
       ? undefined
-      : after(dropping, "twitter", inherited.twitter, file, activeFile(node, "twitter-image"));
+      : after(dropping, "twitter", inherited.twitter, file, imageFile("twitter-image"));
     segments.push({
       file,
       image: openGraph.file,
@@ -153,21 +176,24 @@ export function buildMetadataInheritance(
     });
   };
 
-  const walk = (node: RouteNode, above: Inherited): void => {
+  const walk = (node: RouteNode, above: Inherited, parent?: RouteNode): void => {
     if (node.kind === "slot" || node.kind === "intercepting") return;
     const layout = activeFile(node, "layout");
     const page = activeFile(node, "page");
-    if (layout !== undefined) compare(layout, above, node, "layout");
+    const own = (name: ConventionName) => activeFile(node, name);
+    const ownOrHanded = (name: ConventionName) =>
+      own(name) ?? (handsDown && parent !== undefined ? activeFile(parent, name) : undefined);
+    if (layout !== undefined) compare(layout, above, node, "layout", ownOrHanded);
     const objects = layout === undefined ? [] : metadataOf(layout);
     const settled = (container: keyof MetadataObject, name: ConventionName): InForce =>
-      after(objects, container, above[container], layout ?? "", activeFile(node, name));
+      after(objects, container, above[container], layout ?? "", ownOrHanded(name));
     const below: Inherited = {
       openGraph: settled("openGraph", "opengraph-image"),
       twitter: settled("twitter", "twitter-image"),
     };
     // A page that only redirects or answers 404 serves no card.
-    if (page !== undefined && !onlySignals(page)) compare(page, below, node, "page");
-    for (const child of node.children) walk(child, below);
+    if (page !== undefined && !onlySignals(page)) compare(page, below, node, "page", own);
+    for (const child of node.children) walk(child, below, node);
   };
   walk(tree.root, { openGraph: "none", twitter: "none" });
 

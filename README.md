@@ -91,7 +91,9 @@ Turbopack loads the middleware and the instrumentation hook but not the proxy.
 
 **One reads what a nested segment inherits**: a page or layout whose own `openGraph` carries no
 `images`, below a segment that sets one. Next.js replaces the object whole, so the page is shared
-without an image and nothing says so. `images: []` states that it is on purpose.
+without an image and nothing says so. `images: []` states that it is on purpose. Metadata built by
+a function of the project is followed into that function with what the page passes to it, and a page
+that may set an image on some path is left alone.
 
 **One reads what Next.js hands your exports**: a member read off `params` or `searchParams` without
 awaiting them. Both are promises, so it is `undefined` and the response is still a 200. TypeScript

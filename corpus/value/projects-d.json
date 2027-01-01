@@ -1,0 +1,499 @@
+{
+  "ACM-UOC_acm-website": {
+    "repo": "ACM-UOC/acm-website",
+    "commit": "3716b56ce1369f5d3e6933fa96b4a5c084a13d2a",
+    "app": ".",
+    "next": "16.2.3",
+    "analysed": true
+  },
+  "Abdulrazaq-pro_BreezeUI": {
+    "repo": "Abdulrazaq-pro/BreezeUI",
+    "commit": "b7ed96432632e5fc054f271ca5a15f66c47d3515",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "Aidenwu0209_careerpilot": {
+    "repo": "Aidenwu0209/careerpilot",
+    "commit": "de0167f8331538441b551c3de4c50230cca65b3c",
+    "app": ".",
+    "next": "16.3.0",
+    "analysed": true
+  },
+  "BlueWhalexh_pet-desk-moodBytoken": {
+    "repo": "BlueWhalexh/pet-desk-moodBytoken",
+    "commit": "5c4b6ce98cdf20ee8b54ded77c1c9eeec682bee5",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "EriikGabriel_portfolio": {
+    "repo": "EriikGabriel/portfolio",
+    "commit": "649071aeda57f1edca530a51a1dcfbc72b7eb761",
+    "app": ".",
+    "next": "16.3.0",
+    "analysed": true
+  },
+  "Flectone_FlectoneWeb": {
+    "repo": "Flectone/FlectoneWeb",
+    "commit": "a2785a9f16b9a264183f0d5009461c421ed0b08d",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "FradSer_frad-me": {
+    "repo": "FradSer/frad-me",
+    "commit": "06cc746a07f7bfc740afe9012b92b79cc4e64361",
+    "app": ".",
+    "next": "16.4.5",
+    "analysed": true
+  },
+  "FryFr_Portfolio-juan-silva": {
+    "repo": "FryFr/Portfolio-juan-silva",
+    "commit": "95d1de11933d86f23d439d3f0359ecabef0a1e1c",
+    "app": ".",
+    "next": "16.2.3",
+    "analysed": true
+  },
+  "Fx64b_learn": {
+    "repo": "Fx64b/learn",
+    "commit": "e573335c6e814fb18b01d36145ab16b540736df4",
+    "app": ".",
+    "next": "16.4.0",
+    "analysed": true
+  },
+  "Hostzero-GmbH_yet-another-status-page": {
+    "repo": "Hostzero-GmbH/yet-another-status-page",
+    "commit": "7e4c1933ea03f385dfa739ce4bea3a4f99c03f57",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "JohnStrunk_66-laps": {
+    "repo": "JohnStrunk/66-laps",
+    "commit": "5d288cac3a50d041c056ca42c23509015fdc7530",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "KenKaiii_auto-blogger": {
+    "repo": "KenKaiii/auto-blogger",
+    "commit": "09989c2b0b1cd058f2700dd911c823f363b7b80c",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "MAGICGrants_campaign-site": {
+    "repo": "MAGICGrants/campaign-site",
+    "commit": "9b0babce04391d60ca003f769c58dc226eb599d5",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "MOVACT_voteswiper-web": {
+    "repo": "MOVACT/voteswiper-web",
+    "commit": "133262dd53ea6fe520de8eec8d3c7d6bd8b03684",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "Manthan-13521_WorkForge-Recruitment-Platform": {
+    "repo": "Manthan-13521/WorkForge-Recruitment-Platform",
+    "commit": "e8a546ad85c3ab9e9258c06f6954181b240a470f",
+    "app": ".",
+    "next": "16.2.9",
+    "analysed": true
+  },
+  "Merit-Systems_OpenInstinct": {
+    "repo": "Merit-Systems/OpenInstinct",
+    "commit": "d78cb0acf9724f5fa755e38e379c66138bdb8047",
+    "app": ".",
+    "next": "16.3.3",
+    "analysed": true
+  },
+  "NieR-Rein-Guide_nierrein.guide": {
+    "repo": "NieR-Rein-Guide/nierrein.guide",
+    "commit": "0870128d001f10607d4fb8f1bee2a8caa37a919b",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "PPLBandage_pplbandage_site": {
+    "repo": "PPLBandage/pplbandage_site",
+    "commit": "7c4d915f2da68a750de893da7d1b68f026281399",
+    "app": ".",
+    "next": "16.4.3",
+    "analysed": true
+  },
+  "REACT-DEVELOPER-IBROKHIM_jasurtagaev": {
+    "repo": "REACT-DEVELOPER-IBROKHIM/jasurtagaev",
+    "commit": "bc446d34484b4c7b3167973043560dd0aebaf1ec",
+    "app": ".",
+    "next": "16.2.1",
+    "analysed": true
+  },
+  "Repaircafes-in-Amsterdam_Repaircafes-in-Amsterdam": {
+    "repo": "Repaircafes-in-Amsterdam/Repaircafes-in-Amsterdam",
+    "commit": "b06c2d8e84316cdd0d9b2e30b0732a80461f159c",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "Vette1123_social-media-downloader": {
+    "repo": "Vette1123/social-media-downloader",
+    "commit": "0df6af4bb4239e61518205a390244cb759c99018",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "WP-Coaching_pellegrims.coach": {
+    "repo": "WP-Coaching/pellegrims.coach",
+    "commit": "ebd577d5b520c1da6c70945b2e88bac5f827a36f",
+    "app": ".",
+    "next": "16.5.1",
+    "analysed": true
+  },
+  "YoucefBnm_Systaliko-UI": {
+    "repo": "YoucefBnm/Systaliko-UI",
+    "commit": "ed82dae1ed03605ceea1415f92a45399eb76b111",
+    "app": ".",
+    "next": "16.2.4",
+    "analysed": true
+  },
+  "adoptium_adoptium.net": {
+    "repo": "adoptium/adoptium.net",
+    "commit": "f4a79773b5d8e70998cc247761f995c94502fada",
+    "app": ".",
+    "next": "16.4.2",
+    "analysed": true
+  },
+  "ahmkindi_omanosaura": {
+    "repo": "ahmkindi/omanosaura",
+    "commit": "68f1736544c241a871b224f6a3f938c58de0e533",
+    "app": ".",
+    "next": "16.3.3",
+    "analysed": true
+  },
+  "amirallami-code_amirallami.com": {
+    "repo": "amirallami-code/amirallami.com",
+    "commit": "e7fa9bc6d434e17c083da5cfcfc663222ecb56cf",
+    "app": ".",
+    "next": "16.3.4",
+    "analysed": true
+  },
+  "antklim89_portfolio": {
+    "repo": "antklim89/portfolio",
+    "commit": "501df0984d868faa9f6a657e7634e6a2b5c40f45",
+    "app": ".",
+    "next": "16.3.6",
+    "analysed": true
+  },
+  "apache_iggy-website": {
+    "repo": "apache/iggy-website",
+    "commit": "c7d594ce66af489c11ca1b0ec752a4dfdaa53230",
+    "app": ".",
+    "next": "16.4.5",
+    "analysed": true
+  },
+  "arnobt78_Job-Application-Tracker--NextJS-FullStack": {
+    "repo": "arnobt78/Job-Application-Tracker--NextJS-FullStack",
+    "commit": "c8042da6d8c659c18829545ae275dd737eae992f",
+    "app": ".",
+    "next": "16.4.0",
+    "analysed": true
+  },
+  "biomathcode_web-story-next": {
+    "repo": "biomathcode/web-story-next",
+    "commit": "2312c25adee7fb7906a3ee3020be6f7abfab0b8b",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "boeschj_windows-95-portfolio-website": {
+    "repo": "boeschj/windows-95-portfolio-website",
+    "commit": "994f46cea785e7f25683e86b354ef6ba9f3f2cd7",
+    "app": ".",
+    "next": "16.4.3",
+    "analysed": true
+  },
+  "brijeshmarch16_reactusekit": {
+    "repo": "brijeshmarch16/reactusekit",
+    "commit": "4cfc97255258951c0c0167b1e816cd3a7fbd47f8",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "brunosj_e30-gallery": {
+    "repo": "brunosj/e30-gallery",
+    "commit": "09710501bc63016733de2465ccd3a01330898853",
+    "app": ".",
+    "next": "16.3.0",
+    "analysed": true
+  },
+  "carloscuesta_carloscuesta.me": {
+    "repo": "carloscuesta/carloscuesta.me",
+    "commit": "b7bd47fb55153604ea7e2738ce9c1a9dc0ca3003",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "cevi_conveniat-webpage": {
+    "repo": "cevi/conveniat-webpage",
+    "commit": "22b15434b9dbee8e3ad776b893b5573c8b079e0f",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "cmyyx_cep": {
+    "repo": "cmyyx/cep",
+    "commit": "d2608f870266fb7c62fd8cd5de83b25c6904ec7a",
+    "app": ".",
+    "next": "16.5.1",
+    "analysed": true
+  },
+  "code0-tech_cygnus": {
+    "repo": "code0-tech/cygnus",
+    "commit": "44565475fd5f916a826b2af9a1b667e642fff1f2",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "danielheene_website": {
+    "repo": "danielheene/website",
+    "commit": "189c985f4808d700412b5f7c5d88476216e59dd7",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "dhlananhh_my-dynamic-portfolio": {
+    "repo": "dhlananhh/my-dynamic-portfolio",
+    "commit": "1cb4d841181bcb82adb49924fcadd89deee80619",
+    "app": ".",
+    "next": "16.2.4",
+    "analysed": true
+  },
+  "doinel1a_next-ts-shadcn-hero-ui": {
+    "repo": "doinel1a/next-ts-shadcn-hero-ui",
+    "commit": "da3b04a0fa08ffb1ef1b5a003b5cce30abdd0d68",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "elghaied_payload-eve-chat": {
+    "repo": "elghaied/payload-eve-chat",
+    "commit": "74bb1a916b819f6b77e8a126950d7d666acb11f6",
+    "app": ".",
+    "next": "16.4.2",
+    "analysed": true
+  },
+  "fullstacksjs_fullstacksjs": {
+    "repo": "fullstacksjs/fullstacksjs",
+    "commit": "ef5815ed0703032e04a0b11617505dc6dbf91946",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "g1331_AutoRouter": {
+    "repo": "g1331/AutoRouter",
+    "commit": "12fe4efddf27d3e082a2fdd3cafd2cb4fb2eef97",
+    "app": ".",
+    "next": "16.3.6",
+    "analysed": true
+  },
+  "getsentry_webvitals.com": {
+    "repo": "getsentry/webvitals.com",
+    "commit": "3d232cb55b0b70f537fc5755f8d6d3da6a1d22b3",
+    "app": ".",
+    "next": "16.4.5",
+    "analysed": true
+  },
+  "giladfuchs_payload-cms": {
+    "repo": "giladfuchs/payload-cms",
+    "commit": "5219a1203feb373dcafad959235411902b5dfd58",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "grassrootseconomics_sarafu.network": {
+    "repo": "grassrootseconomics/sarafu.network",
+    "commit": "f1316912836de9e930353ae72dd0b52a325fb1e1",
+    "app": ".",
+    "next": "16.2.0",
+    "analysed": true
+  },
+  "h-jennings_portfolio-v3": {
+    "repo": "h-jennings/portfolio-v3",
+    "commit": "28fbab2e3713bed2a61c5bdb545830b617e64b29",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "juandadev_personal-finance-app": {
+    "repo": "juandadev/personal-finance-app",
+    "commit": "e9fccdaa0235617f04971a2e06a6c425f44c0d98",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "jy95_jy95.github.io": {
+    "repo": "jy95/jy95.github.io",
+    "commit": "03da94e5ac54d55991fbb915a0fed1a7eb5263d8",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "kfartz_kfartz": {
+    "repo": "kfartz/kfartz",
+    "commit": "0962da553871a0e4c81545b4ff11f4891d4a8760",
+    "app": ".",
+    "next": "16.2.3",
+    "analysed": true
+  },
+  "laststance_gitbox": {
+    "repo": "laststance/gitbox",
+    "commit": "864087f61d39b6656d5092b4f83a0b7c55fbd7c0",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "mahmoud-elgammal_bypass-nextjs-boilerplate": {
+    "repo": "mahmoud-elgammal/bypass-nextjs-boilerplate",
+    "commit": "4f925767ad8df75148178e18c5e134074c8e609d",
+    "app": ".",
+    "next": "16.4.4",
+    "analysed": true
+  },
+  "ngc-shj_passwd-sso": {
+    "repo": "ngc-shj/passwd-sso",
+    "commit": "a80ec59eb4d2022084b57ae7ce629a47b840c836",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "pablolira-1982_OminiRoute": {
+    "repo": "pablolira-1982/OminiRoute",
+    "commit": "4f32e6412ae03bbecce63ea7a3884c0ac87a9b1f",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "qamarq_portfolio-page": {
+    "repo": "qamarq/portfolio-page",
+    "commit": "77cd8ae847f658b25b653cac61eff70d3e750de1",
+    "app": ".",
+    "next": "16.3.7",
+    "analysed": true
+  },
+  "react-native-community_directory": {
+    "repo": "react-native-community/directory",
+    "commit": "a2d63d1f5089904924fe2b16ff1e1ed426ea9319",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "reallyMilo_AnnoStamps": {
+    "repo": "reallyMilo/AnnoStamps",
+    "commit": "6f94b7e2174c02162977767b033a417502b31de7",
+    "app": ".",
+    "next": "16.4.5",
+    "analysed": true
+  },
+  "reconmap_pentest-reports": {
+    "repo": "reconmap/pentest-reports",
+    "commit": "a4eb4c0c79a000c0c5911439dabb83e688375b1c",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "rkaissi_synapse-chat": {
+    "repo": "rkaissi/synapse-chat",
+    "commit": "e5ae18f04deddb0f34af4548f7a1c96fce787ba8",
+    "app": ".",
+    "next": "16.4.3",
+    "analysed": true
+  },
+  "sanidhyy_threads-clone": {
+    "repo": "sanidhyy/threads-clone",
+    "commit": "568e9b97884896205c81ef97ede17813971b769d",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "shadcn-labs_mcpcn": {
+    "repo": "shadcn-labs/mcpcn",
+    "commit": "e204a267eee3d7765ea5cb10336384404923f15a",
+    "app": ".",
+    "next": "16.3.1",
+    "analysed": true
+  },
+  "shi-gg_mellow-web": {
+    "repo": "shi-gg/mellow-web",
+    "commit": "0af07403b092d0426122dac6a794e87b120d9697",
+    "app": ".",
+    "next": "16.3.1",
+    "analysed": true
+  },
+  "stephanianevado_portfolio": {
+    "repo": "stephanianevado/portfolio",
+    "commit": "05b4874d03ec37dee76772ee2ce9aa2bbd0b3731",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "styled-components_styled-components-website": {
+    "repo": "styled-components/styled-components-website",
+    "commit": "d388f14aaf73389b1bb7fed0cdc671ad6bce1c76",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "tetherto_wdk-docs": {
+    "repo": "tetherto/wdk-docs",
+    "commit": "38f5ef1d2cd915306f13b425e596d22f547b69af",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "thepoly_polymer": {
+    "repo": "thepoly/polymer",
+    "commit": "ae55c64ab2df2752b52f20621978ac1ca47f6d14",
+    "app": ".",
+    "next": "16.5.1",
+    "analysed": true
+  },
+  "toovinod_Invitely.gg": {
+    "repo": "toovinod/Invitely.gg",
+    "commit": "130f288fa900a32d4cc84cefa1ccbf9a1339699f",
+    "app": ".",
+    "next": "16.2.12",
+    "analysed": true
+  },
+  "tuanfront-end_booliitheme-nextjs": {
+    "repo": "tuanfront-end/booliitheme-nextjs",
+    "commit": "58814ee4dbbee3d769d8367e7d88a5251f061fa1",
+    "app": ".",
+    "next": "16.4.2",
+    "analysed": true
+  },
+  "versia-pub_docs": {
+    "repo": "versia-pub/docs",
+    "commit": "9a167d60585b52b214f9be80a57aa4a62632d7c1",
+    "app": ".",
+    "next": "16.4.5",
+    "analysed": true
+  },
+  "vomatt_vomatt-web": {
+    "repo": "vomatt/vomatt-web",
+    "commit": "b5c4e91a7964d29fc3651a84a086a3b3b2aae926",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "weng-lab_Factorbook2.0": {
+    "repo": "weng-lab/Factorbook2.0",
+    "commit": "2ad1c6bedce877c8648421835c56f0e8ba367e4e",
+    "app": ".",
+    "next": "16.2.4",
+    "analysed": true
+  }
+}

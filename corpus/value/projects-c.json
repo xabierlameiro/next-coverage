@@ -1,0 +1,702 @@
+{
+  "gfazioli_amiga-assembly-library": {
+    "repo": "gfazioli/amiga-assembly-library",
+    "commit": "d2b3d426c218acb362d25feb3ead4707ef2cb541",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "maciekt07_nextjs-math-course": {
+    "repo": "maciekt07/nextjs-math-course",
+    "commit": "b02ab871fa958a7ea522182f07c6159a1647ce38",
+    "app": ".",
+    "next": "16.5.0",
+    "analysed": true
+  },
+  "ahmadk953_tasko": {
+    "repo": "ahmadk953/tasko",
+    "commit": "c09840230cce63d244158e4fc621148c86482b33",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "whatisjery_atelier-ui": {
+    "repo": "whatisjery/atelier-ui",
+    "commit": "f7071e425863e9a7acecb0e44f3ae688ceca9f2a",
+    "app": ".",
+    "next": "16.2.5",
+    "analysed": true
+  },
+  "hatiprithwish_netheright": {
+    "repo": "hatiprithwish/netheright",
+    "commit": "843475b7f76e1c595c9d972604bd7bbb19c21cae",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "mym0404_book-studio-template": {
+    "repo": "mym0404/book-studio-template",
+    "commit": "142809907f10c40747c83bbd448d21111df8ef5c",
+    "app": ".",
+    "next": "16.2.10",
+    "analysed": true
+  },
+  "Taws-Espol_taws-website": {
+    "repo": "Taws-Espol/taws-website",
+    "commit": "b9fdce6c7b4ed3bef66483b5527e73a3452e1090",
+    "app": ".",
+    "next": "16.3.4",
+    "analysed": true
+  },
+  "syfxlin_home": {
+    "repo": "syfxlin/home",
+    "commit": "e5b3c8acacc008892e1119f32b4fb0f8c7f176a6",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "triatetarta_fab-ui": {
+    "repo": "triatetarta/fab-ui",
+    "commit": "c5c296829451bf1baa5df3c89e5ae11dad0c37dd",
+    "app": ".",
+    "next": "16.2.1",
+    "analysed": true
+  },
+  "shubhamku044_la-resume": {
+    "repo": "shubhamku044/la-resume",
+    "commit": "b2631a876397314d2fa85dc5b48b78157e1e03c6",
+    "app": ".",
+    "next": "16.2.9",
+    "analysed": true
+  },
+  "delmaredigital_dd-starter": {
+    "repo": "delmaredigital/dd-starter",
+    "commit": "a77089d16955a21c594dfc11826e146e18ae17c5",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "elecraft2002_motosedla": {
+    "repo": "elecraft2002/motosedla",
+    "commit": "dd4c68d2a17767c9d9771ed149ee3195003689ad",
+    "app": ".",
+    "next": "16.3.8",
+    "analysed": true
+  },
+  "felipetodev_mooonto": {
+    "repo": "felipetodev/mooonto",
+    "commit": "88195d2e8c5130a576a542eac98b13486fbf7b5c",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "doomedramen_labitat": {
+    "repo": "doomedramen/labitat",
+    "commit": "42fe812ed2d8e2cf312064a2af07cdea09b76ed0",
+    "app": ".",
+    "next": "16.2.3",
+    "analysed": true
+  },
+  "xpipe-io_docs": {
+    "repo": "xpipe-io/docs",
+    "commit": "4c4bdbc391b4fc5ac5e70715129312907f6d36aa",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "nesaku_BiblioReads": {
+    "repo": "nesaku/BiblioReads",
+    "commit": "a20c0e49363af4dd14569da7a388e57ce09ae347",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "SSWConsulting_SSW.Website": {
+    "repo": "SSWConsulting/SSW.Website",
+    "commit": "3da700779c7cb4ea0a96170ae7d7d0525f644963",
+    "app": ".",
+    "next": "16.2.12",
+    "analysed": true
+  },
+  "codescooper_afrocodeurs": {
+    "repo": "codescooper/afrocodeurs",
+    "commit": "a9cbb8081911b851ec77a0c6171dc32f24c1fc7e",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "domia-ai_domia-website": {
+    "repo": "domia-ai/domia-website",
+    "commit": "279ca92b47a48c3f5275eb6456a85efbafa11708",
+    "app": ".",
+    "next": "16.2.10",
+    "analysed": true
+  },
+  "varianter_handbook-se": {
+    "repo": "varianter/handbook-se",
+    "commit": "56f4e32b6bd32135260dcc04201c9ec9c56d1f25",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "maxscharwath_matecrew": {
+    "repo": "maxscharwath/matecrew",
+    "commit": "1637b26c5b031cc513291ee1fbda05d743f7b8ba",
+    "app": ".",
+    "next": "16.3.8",
+    "analysed": true
+  },
+  "Adamouization_Punto-Med": {
+    "repo": "Adamouization/Punto-Med",
+    "commit": "18b94cb40360fd71038aaf003c1bd8e09a7be096",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "HeyyCzer_SirenX": {
+    "repo": "HeyyCzer/SirenX",
+    "commit": "47b2e9d38a0dbc20ae9a6af2f035691118651a02",
+    "app": ".",
+    "next": "16.5.1",
+    "analysed": true
+  },
+  "scriptex_freelance-salary-calculator": {
+    "repo": "scriptex/freelance-salary-calculator",
+    "commit": "41db0d0d62bc2adeb66ab5bf6b5003f2011b8574",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "LucaGerlich_asset-tracker": {
+    "repo": "LucaGerlich/asset-tracker",
+    "commit": "c4f4e2e5a585a14b6e4ce4795803bba281252b22",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "huffmanks_tools-nextjs": {
+    "repo": "huffmanks/tools-nextjs",
+    "commit": "ae0a7b9c506e40d573530d6709a8e011765f78c1",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "openqase_openqase": {
+    "repo": "openqase/openqase",
+    "commit": "97ffd375c872c6df1c6fa2ba2b1913c2afcc84ad",
+    "app": ".",
+    "next": "16.4.2",
+    "analysed": true
+  },
+  "sparanoid_sts": {
+    "repo": "sparanoid/sts",
+    "commit": "cad610d84f1c7f3905155030058f98eb622d7fa4",
+    "app": ".",
+    "next": "16.4.2",
+    "analysed": true
+  },
+  "shrix1_seo-checkup": {
+    "repo": "shrix1/seo-checkup",
+    "commit": "0e659565abfacbeeb7764b65a7ce7777982aa30c",
+    "app": ".",
+    "next": "16.4.3",
+    "analysed": true
+  },
+  "turinhub_toolbox": {
+    "repo": "turinhub/toolbox",
+    "commit": "5f9ce3d326f68375f4b8443f398cbdbbbfa936a9",
+    "app": ".",
+    "next": "16.4.5",
+    "analysed": true
+  },
+  "Lapikud_tipilan": {
+    "repo": "Lapikud/tipilan",
+    "commit": "a4fbb916e1e25d0175d4eba62e66e94b8615447d",
+    "app": ".",
+    "next": "16.3.0",
+    "analysed": true
+  },
+  "tercumantanumut_selene": {
+    "repo": "tercumantanumut/selene",
+    "commit": "0604cb6f826f729bab561028dafc543b806e00f1",
+    "app": ".",
+    "next": "16.2.3",
+    "analysed": true
+  },
+  "abdulrehmankz1_clinic-management": {
+    "repo": "abdulrehmankz1/clinic-management",
+    "commit": "2ceaa3f982a12ac251f05a4348a2902bd526fb09",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "Studio1HQ_website": {
+    "repo": "Studio1HQ/website",
+    "commit": "780c6dc4326973c923cabe9d9380502489fea306",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "shdezhahanj_nextjs-graphql-quickstart": {
+    "repo": "shdezhahanj/nextjs-graphql-quickstart",
+    "commit": "0f2df11c4806a3af0d94d2a1baee8d29216e5575",
+    "app": ".",
+    "next": "16.5.0",
+    "analysed": true
+  },
+  "Monargoras_financegoras": {
+    "repo": "Monargoras/financegoras",
+    "commit": "9e188d9e23746f3d1a4afcddd02852d9c2d70b56",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "mbifulco_blog": {
+    "repo": "mbifulco/blog",
+    "commit": "63a2d66a56149eb6f8713e6494bc67a58a80b639",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "Codisans_tailwind-plus-codisans": {
+    "repo": "Codisans/tailwind-plus-codisans",
+    "commit": "d9fb1702be6cd87b97d41257ad272f2445f0cb82",
+    "app": ".",
+    "next": "16.3.3",
+    "analysed": true
+  },
+  "subhadeeproy3902_payload-template": {
+    "repo": "subhadeeproy3902/payload-template",
+    "commit": "8b4f7d79f2f0766c6ce43c9662d2449e991a6a65",
+    "app": ".",
+    "next": "16.2.1",
+    "analysed": true
+  },
+  "syfxlin_blog": {
+    "repo": "syfxlin/blog",
+    "commit": "f685470e6557fa300c75c098bf7ac0a731d9906d",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "tailwindlabs_tailwindcss.com": {
+    "repo": "tailwindlabs/tailwindcss.com",
+    "commit": "7f92c2213315c195dae583d68752da4042da3ade",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "Codehagen_propdock": {
+    "repo": "Codehagen/propdock",
+    "commit": "0e90fce28b22b7fab70c6b4b8d713ad075464927",
+    "app": ".",
+    "next": "16.2.4",
+    "analysed": true
+  },
+  "unsw-ajc-society_ajcsoc-website": {
+    "repo": "unsw-ajc-society/ajcsoc-website",
+    "commit": "ac768d1add10bb588b2e52f6006c8691ec90be0d",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "openrise-hub_civy": {
+    "repo": "openrise-hub/civy",
+    "commit": "3b0a4dcafa80d5d41b079ab62d081d1bccd3756c",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "javaistic_javaistic": {
+    "repo": "javaistic/javaistic",
+    "commit": "a03fcebbe5d119e1a9fcf219d863f75242f78ee7",
+    "app": ".",
+    "next": "16.2.4",
+    "analysed": true
+  },
+  "Gelhaus-Solutions_contribution-checker": {
+    "repo": "Gelhaus-Solutions/contribution-checker",
+    "commit": "dbb8a4fb4960c308255de30bf52c46449d8e495b",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "flsilva_nexar.flsilva.com": {
+    "repo": "flsilva/nexar.flsilva.com",
+    "commit": "d74b63362fd89f92bc1b64afdc97a74740c297a5",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "bapspatil_fumadocs-payload-template": {
+    "repo": "bapspatil/fumadocs-payload-template",
+    "commit": "341b18cbf335407b46f4e197356bba5acf90e2e4",
+    "app": ".",
+    "next": "16.3.1",
+    "analysed": true
+  },
+  "Igor-Ponticelli_retrodash": {
+    "repo": "Igor-Ponticelli/retrodash",
+    "commit": "140ff4b0e87b9b17dc5afd9104e6ffd984df5b1a",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "jamesporter_solandra": {
+    "repo": "jamesporter/solandra",
+    "commit": "5b1409de1d851e2d4dab0428a23358e77a908a8a",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "DyingStar-game_website": {
+    "repo": "DyingStar-game/website",
+    "commit": "6f7bf0f2812554cd615260b56ccf12c32c225b84",
+    "app": ".",
+    "next": "16.3.5",
+    "analysed": true
+  },
+  "agostiniandrea_beauty-configurator": {
+    "repo": "agostiniandrea/beauty-configurator",
+    "commit": "303adfb8c66fff6b7edcc6a4ec99f3dbcfed169b",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "fgilde_CoworkeeNextJs": {
+    "repo": "fgilde/CoworkeeNextJs",
+    "commit": "cb4df084dddd8fdac381c7b25813334162ac865d",
+    "app": ".",
+    "next": "16.2.10",
+    "analysed": true
+  },
+  "princejoogie_portfolio": {
+    "repo": "princejoogie/portfolio",
+    "commit": "8e69300f003d18affdbce9dbbae403912e30389a",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "suitenumerique_st-home": {
+    "repo": "suitenumerique/st-home",
+    "commit": "f7286ddfc5b951977d2777e34a7362817d32bb87",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "ThibaultWalterspieler_walterspieler.dev": {
+    "repo": "ThibaultWalterspieler/walterspieler.dev",
+    "commit": "f73d1991b433475348d7ad8ee0e3d1a0635e17d7",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "comeleleu_portfolio-2026": {
+    "repo": "comeleleu/portfolio-2026",
+    "commit": "c4c4ac49e803517abc64d9bd632aaf9b2e7f52b1",
+    "app": ".",
+    "next": "16.2.4",
+    "analysed": true
+  },
+  "shervinchen_raw-ui": {
+    "repo": "shervinchen/raw-ui",
+    "commit": "2224dcb3ff31562d084450a7c335edba2cc03c89",
+    "app": ".",
+    "next": "16.2.3",
+    "analysed": true
+  },
+  "qdaxb_tritree": {
+    "repo": "qdaxb/tritree",
+    "commit": "1fbdca25e977ee35169e573e307cd826dac9e137",
+    "app": ".",
+    "next": "16.2.4",
+    "analysed": true
+  },
+  "ali4heydari_ali4heydari.github.io": {
+    "repo": "ali4heydari/ali4heydari.github.io",
+    "commit": "18fe37d27c56eefafa01b903340b0c980a63774b",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "shuding_shud.in": {
+    "repo": "shuding/shud.in",
+    "commit": "d664544942c534e7f50852b19e2047fa9b9ce323",
+    "app": ".",
+    "next": "16.5.0-canary.40",
+    "analysed": true
+  },
+  "raminr77_raminr77.github.io": {
+    "repo": "raminr77/raminr77.github.io",
+    "commit": "126b91d10912fb6865113b11b7518f29d5d20f85",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "bdejesus_xiv-bars": {
+    "repo": "bdejesus/xiv-bars",
+    "commit": "99585110bc7ff67958e80ea9bea4233ac9f99f71",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "5ohdan_ai-lithuanian": {
+    "repo": "5ohdan/ai-lithuanian",
+    "commit": "0e948d27c2d18527a6db80ee274a73330e9d77db",
+    "app": ".",
+    "next": "16.4.3",
+    "analysed": true
+  },
+  "omunite215_Project_HippoCraft": {
+    "repo": "omunite215/Project_HippoCraft",
+    "commit": "dc09f64b92308c0cdb2030118feb5b9121ddb8b0",
+    "app": ".",
+    "next": "16.2.12",
+    "analysed": true
+  },
+  "akiletour_inrage": {
+    "repo": "akiletour/inrage",
+    "commit": "a7a5dca6b4df056efbc1784fd81c774cc488f0ed",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "kysondev_felinify": {
+    "repo": "kysondev/felinify",
+    "commit": "0952fe64032cc81eb90afe072b701ed5627cb272",
+    "app": ".",
+    "next": "16.4.3",
+    "analysed": true
+  },
+  "knoxiboy_DoubtDesk": {
+    "repo": "knoxiboy/DoubtDesk",
+    "commit": "a1ec0f0d76e1e26f3100d19ee35d3e1eec7f8016",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "FyraLabs_devdocs": {
+    "repo": "FyraLabs/devdocs",
+    "commit": "90bb667a157ecdd162ded043824a4462a823db52",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "ffcam-aura_ffcam-formations": {
+    "repo": "ffcam-aura/ffcam-formations",
+    "commit": "899e173e9fd5bcb48e7152ba717208b4db95b963",
+    "app": ".",
+    "next": "16.5.1",
+    "analysed": true
+  },
+  "kolia-zamnius_kharko-dozor-dashboard": {
+    "repo": "kolia-zamnius/kharko-dozor-dashboard",
+    "commit": "c81ab78e01ead9ef444c111f3f0e6f8df3f39ee7",
+    "app": ".",
+    "next": "16.2.4",
+    "analysed": true
+  },
+  "agrattan0820_portfolio-site": {
+    "repo": "agrattan0820/portfolio-site",
+    "commit": "2f11786f9b7d77ef424bf214d748c750ae68c79a",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "Les-cabanes-de-la-reynie_Les-cabanes-de-la-reynie": {
+    "repo": "Les-cabanes-de-la-reynie/Les-cabanes-de-la-reynie",
+    "commit": "b05b48c88f1df6b41a6b94cc8bf9d1c2104a9fd6",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "arindammitra06_muse": {
+    "repo": "arindammitra06/muse",
+    "commit": "d9516fe756481af1279749c30d558e0cc627e4f1",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "khalidmahamud_RustySEO": {
+    "repo": "khalidmahamud/RustySEO",
+    "commit": "0963192eaa464c2acefc643686ffabae332b19c0",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "careproject-cy_platform": {
+    "repo": "careproject-cy/platform",
+    "commit": "a4000069e303512250f28d111f811b6fb4c4f22e",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "aliasvault_website": {
+    "repo": "aliasvault/website",
+    "commit": "802d20a120b18d90555159e8b62bcea84bf5cbdb",
+    "app": ".",
+    "next": "16.5.1",
+    "analysed": true
+  },
+  "SwonDev_Stacklume": {
+    "repo": "SwonDev/Stacklume",
+    "commit": "d157f6aaad719f668ea44ebe37f17219563e8d80",
+    "app": ".",
+    "next": "16.2.0",
+    "analysed": true
+  },
+  "Codewithswappy_RareUI": {
+    "repo": "Codewithswappy/RareUI",
+    "commit": "d6068b2bebb5d3969e36a8670e0f35e2bd4fd035",
+    "app": ".",
+    "next": "16.2.1",
+    "analysed": true
+  },
+  "henningsieh_next-growers": {
+    "repo": "henningsieh/next-growers",
+    "commit": "80f39ac0d3ce16ce51695254bed40e52e4effbde",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "slugylink_slugy": {
+    "repo": "slugylink/slugy",
+    "commit": "e284973361d24730088d9f10df266945e1c1cfda",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "19akshansh_zachmation": {
+    "repo": "19akshansh/zachmation",
+    "commit": "433095c2d0a1cea178ebb892b4f1eab0cf39b3f3",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "jaccen_AIRoute": {
+    "repo": "jaccen/AIRoute",
+    "commit": "02ad18d75328784cb8184c90883a3e989bc8de0b",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "vzkiss_flowkit-ui": {
+    "repo": "vzkiss/flowkit-ui",
+    "commit": "9bd9d59aaf1122e0710352aadbb70a018c8f5ebe",
+    "app": ".",
+    "next": "16.2.2",
+    "analysed": true
+  },
+  "codee-sh_payload-training-app": {
+    "repo": "codee-sh/payload-training-app",
+    "commit": "d849246f8e4b78a31eef7b12d7256df690d1c799",
+    "app": ".",
+    "next": "16.2.9",
+    "analysed": true
+  },
+  "b4ck5p4c3_pastel": {
+    "repo": "b4ck5p4c3/pastel",
+    "commit": "c3d717efcfbb5d8e273ddad5d08a8020b3c88829",
+    "app": ".",
+    "next": "16.4.2",
+    "analysed": true
+  },
+  "mengnankkkk_OOD_Team_Plus": {
+    "repo": "mengnankkkk/OOD_Team_Plus",
+    "commit": "e3680340383df20e9cf5a7785d956932ca6ac1d9",
+    "app": ".",
+    "next": "16.2.11",
+    "analysed": true
+  },
+  "fyysikkokilta_fk-web": {
+    "repo": "fyysikkokilta/fk-web",
+    "commit": "e59ece46f28e60dcce0c9bf0eee59fe35beb51e0",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "jo-gross_Cocktail-Manager": {
+    "repo": "jo-gross/Cocktail-Manager",
+    "commit": "39c8177fb4afbbe08c37cd734825d88c32ba7444",
+    "app": ".",
+    "next": null,
+    "analysed": false
+  },
+  "svef_www": {
+    "repo": "svef/www",
+    "commit": "360725faf0df723bb3c026a7de857c66d4d9dd42",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "InvolutionHell_involutionhell": {
+    "repo": "InvolutionHell/involutionhell",
+    "commit": "0de1ddee9f09b4489002520d4e1a325c8daa070c",
+    "app": ".",
+    "next": "16.3.8",
+    "analysed": true
+  },
+  "Onurlulardan_ForgeStart": {
+    "repo": "Onurlulardan/ForgeStart",
+    "commit": "57cd34bd0eb3d21e97ca251555ce186568f7f9f9",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "odedindi_odedo.dev": {
+    "repo": "odedindi/odedo.dev",
+    "commit": "db4ff59ad74bb93c9fc46072759532761828c567",
+    "app": ".",
+    "next": "16.3.1",
+    "analysed": true
+  },
+  "Pho86_Tenryou": {
+    "repo": "Pho86/Tenryou",
+    "commit": "933018c9e77c6cf945dbf7bc0521131ee4c98c0a",
+    "app": ".",
+    "next": "16.4.2",
+    "analysed": true
+  },
+  "OpenShock_Wiki": {
+    "repo": "OpenShock/Wiki",
+    "commit": "789ed3e8a36373198bed04693fcf6b83380bf4b9",
+    "app": ".",
+    "next": "16.5.3",
+    "analysed": true
+  },
+  "paritytech_t3rminal": {
+    "repo": "paritytech/t3rminal",
+    "commit": "71cb382533f881fd0cab55c8a702cd6c8c66a52d",
+    "app": ".",
+    "next": "16.2.6",
+    "analysed": true
+  },
+  "Jacobharv00_2024-portfolio": {
+    "repo": "Jacobharv00/2024-portfolio",
+    "commit": "87c55131c8184663ef9e87149b6b32a20a863e19",
+    "app": ".",
+    "next": "16.4.5",
+    "analysed": true
+  },
+  "ruveydac_OTserver": {
+    "repo": "ruveydac/OTserver",
+    "commit": "7621341f7826469dd718b0405fae77de0a063c2d",
+    "app": ".",
+    "next": "16.4.6",
+    "analysed": true
+  },
+  "TheOrcDev_warcraftcn-ui": {
+    "repo": "TheOrcDev/warcraftcn-ui",
+    "commit": "e0517d63b2d38efa6206507a6d6e748a2ed5b7a1",
+    "app": ".",
+    "next": "16.2.0",
+    "analysed": true
+  },
+  "molecula-digital_atlas": {
+    "repo": "molecula-digital/atlas",
+    "commit": "5a8babf27a9d876be64262f8caba15cb3eb7d1a9",
+    "app": ".",
+    "next": "16.3.4",
+    "analysed": true
+  }
+}

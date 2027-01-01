@@ -9,7 +9,7 @@ describe("parsing the invocation", () => {
       kind: "analyse",
       target: CWD,
       preset: "default",
-      output: "report",
+      output: "findings",
     });
   });
 
@@ -87,14 +87,16 @@ describe("choosing an output for CI", () => {
   });
 });
 
-describe("asking for the findings only", () => {
-  it("should carry the flag through to the analysis", () => {
-    expect(parseArgs(["--findings"], CWD)).toEqual({
-      kind: "analyse",
-      target: CWD,
-      preset: "default",
-      output: "findings",
-    });
+describe("choosing the terminal report", () => {
+  it("should take --findings as the default it names", () => {
+    expect(parseArgs(["--findings"], CWD)).toEqual(parseArgs([], CWD));
+  });
+
+  it("should print the inventory on request, and refuse it beside another output", () => {
+    expect(parseArgs(["--inventory"], CWD)).toMatchObject({ output: "inventory" });
+    for (const other of ["--findings", "--json", "--sarif", "--github"]) {
+      expect(parseArgs(["--inventory", other], CWD).kind).toBe("usage-error");
+    }
   });
 
   it("should compose with the strict preset and a directory", () => {
@@ -106,8 +108,8 @@ describe("asking for the findings only", () => {
     });
   });
 
-  it("should stay off when it is not asked for", () => {
-    expect(parseArgs(["--strict"], CWD)).toMatchObject({ output: "report" });
+  it("should not depend on the preset", () => {
+    expect(parseArgs(["--strict"], CWD)).toMatchObject({ output: "findings" });
   });
 });
 
@@ -126,7 +128,15 @@ describe("describing itself", () => {
 
   it("should list every flag it accepts", () => {
     const help = renderHelp("1.2.3");
-    for (const flag of ["--strict", "--findings", "--json", "--sarif", "--github", "--help"]) {
+    for (const flag of [
+      "--strict",
+      "--inventory",
+      "--findings",
+      "--json",
+      "--sarif",
+      "--github",
+      "--help",
+    ]) {
       expect(help).toContain(flag);
     }
     expect(help).toContain("1.2.3");

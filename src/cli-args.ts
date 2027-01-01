@@ -40,7 +40,8 @@ export const EXIT_DESCRIPTIONS: readonly { readonly status: ExitStatus; readonly
 
 const FLAGS: readonly { readonly flag: string; readonly what: string }[] = [
   { flag: "--strict", what: "include the heuristics the default preset holds back" },
-  { flag: "--findings", what: "render only what the run found, not the inventory" },
+  { flag: "--inventory", what: "print every API in use and where, and the client weight" },
+  { flag: "--findings", what: "the default report; kept so that scripts naming it still run" },
   { flag: "--json", what: "write the result as JSON, and nothing else, to stdout" },
   { flag: "--sarif", what: "write the findings as SARIF, for GitHub code scanning" },
   { flag: "--github", what: "write the findings as GitHub Actions annotations" },
@@ -48,11 +49,12 @@ const FLAGS: readonly { readonly flag: string; readonly what: string }[] = [
   { flag: "--version", what: "print the version of this tool and exit" },
 ];
 
-/** What stdout carries. `report` is the full text; every other one is asked for by its flag. */
-export type Output = "report" | "findings" | "json" | "sarif" | "github";
+/** What stdout carries. `findings` is the default; every other one is asked for by its flag. */
+export type Output = "findings" | "inventory" | "json" | "sarif" | "github";
 
 const OUTPUT_FLAGS: Readonly<Record<string, Output>> = {
   "--findings": "findings",
+  "--inventory": "inventory",
   "--json": "json",
   "--sarif": "sarif",
   "--github": "github",
@@ -126,7 +128,7 @@ export function parseArgs(args: readonly string[], cwd: string): Invocation {
     kind: "analyse",
     target: target ?? cwd,
     preset: strict ? "strict" : "default",
-    output: (chosen === undefined ? undefined : OUTPUT_FLAGS[chosen]) ?? "report",
+    output: (chosen === undefined ? undefined : OUTPUT_FLAGS[chosen]) ?? "findings",
   };
 }
 

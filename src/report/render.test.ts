@@ -1335,7 +1335,7 @@ describe("the findings view", () => {
       };
       const output = renderFindings(result, OPTIONS);
       const places = [
-        "Warnings (2)",
+        "Warnings (3)",
         "/stale",
         "swcMinify is set",
         "Notes (2)",
@@ -1405,10 +1405,37 @@ describe("the findings view", () => {
       expect(renderFindings(RESULT, OPTIONS)).toContain("1 entry carries a finding, of 2 examined");
     });
 
-    it("should say how many entries it did not print", () => {
-      expect(renderFindings(RESULT, OPTIONS)).toContain(
-        "1 entry is not printed here: nothing is attached to them",
+    it("should reduce the inventory to its counts and name the flag that prints it", () => {
+      const counted = { ...RESULT, used: 30, evaluated: 32, notApplicable: 4, notEvaluated: 9 };
+      expect(renderFindings(counted, OPTIONS)).toContain(
+        "30 of 32 evaluated APIs are in use, 4 not applicable and 9 not evaluated; run with --inventory to list them",
       );
+      expect(renderFindings({ ...counted, evaluated: 0 }, OPTIONS)).toContain(
+        "nothing could be evaluated, 4 not applicable",
+      );
+    });
+
+    it("should say what it could not read, and count the checks past the third", () => {
+      const constraintsUnread = Array.from({ length: 5 }, (_, index) => ({
+        subject: `o${index}`,
+        reason: `o${index} is computed`,
+      }));
+      const unread = { ...RESULT, constraintsUnread, unresolvedValues: 2, unresolvedSpecifiers: 1 };
+      const output = renderFindings(unread, OPTIONS);
+      expect(output).toContain("1 documented constraint checked, none contradicted");
+      expect(output).toContain("o2 is computed");
+      expect(output).not.toContain("o3 is computed");
+      expect(output).toContain("and 2 more went unchecked; --inventory says why");
+      expect(output).toContain("2 values could not be read");
+      expect(output).toContain("1 import could not be resolved");
+    });
+
+    it("should keep to the strict preset what qualifies its suggestions", () => {
+      const reopened = { ...RESULT, reopenedConditions: 7, restatedConditions: 3 };
+      expect(renderFindings(reopened, OPTIONS)).not.toContain("a measurement refused");
+      const strict = renderFindings({ ...reopened, preset: "strict" }, OPTIONS);
+      expect(strict).toContain("7 conditions argue from a shape a measurement refused");
+      expect(strict).toContain("3 of those say only that the API is unused");
     });
 
     it("should keep the withheld-heuristics line and the flag that reveals them", () => {
@@ -1418,15 +1445,17 @@ describe("the findings view", () => {
       );
     });
 
-    it("should point at the full report", () => {
-      expect(renderFindings(RESULT, OPTIONS)).toContain("run without --findings");
-    });
-
-    it("should say it found nothing rather than going silent", () => {
+    it("should say it found nothing, and how many checks ran", () => {
       const quiet = { ...RESULT, entries: [BARE] };
       const output = renderFindings(quiet, OPTIONS);
       expect(output).toContain("no entry carries a finding, of 1 entry examined");
-      expect(output).toContain("run without --findings");
+      expect(output).toContain("Nothing found");
+      expect(output).toContain("1 API examined and 1 documented constraint checked.");
+      expect(renderFindings(RESULT, OPTIONS)).not.toContain("Nothing found");
+      const removedOptions = [
+        { option: "o", removedIn: "16", migration: "m", source: "next.config.ts" },
+      ];
+      expect(renderFindings({ ...quiet, removedOptions }, OPTIONS)).not.toContain("Nothing found");
     });
 
     it("should never emit a severity either", () => {

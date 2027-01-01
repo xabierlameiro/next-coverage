@@ -3,6 +3,7 @@ import { SUPPRESSIONS_FILE } from "../collect/suppressions.js";
 import type { StopReason } from "../types.js";
 import type { ClassifiedEntry, CoverageResult, SkippedLink } from "./classify.js";
 import { spellingControls } from "./control-characters.js";
+import { countAttached } from "./findings.js";
 import { byLevel, constraintsAt, type Level, unmatchedAt } from "./levels.js";
 import {
   constraintStatements,
@@ -528,27 +529,9 @@ export function renderReport(analysed: CoverageResult, asked: RenderOptions): st
   notes.push(...removedOptionNotes(result.removedOptions));
   const missing = missingPackagesNote(result.missingPackages);
   if (missing !== undefined) notes.push(missing);
-  if (result.constraintsChecked > 0) {
-    const hidden = result.entries.some((entry) =>
-      entry.suppressed?.some((rule) => rule.hides.includes("constraints")),
-    );
-    // "none contradicted" is a claim about the project, and a dismissal does not make it true.
-    const verdict = hidden
-      ? `${result.constraintsContradicted} contradicted and not suppressed`
-      : result.constraintsContradicted === 0
-        ? "none contradicted"
-        : `${result.constraintsContradicted} contradicted`;
-    notes.push(
-      `${plural(result.constraintsChecked, "documented constraint", "documented constraints")} checked, ${verdict}`,
-    );
-  }
+  notes.push(...constraintsCheckedNote(result));
   notes.push(...suppressionNotes(result));
-  // Why that figure is the figure. One line per option, because the reason already names it and a
-  // count would restate the very thing this exists to stop being the whole answer: a check that
-  // could not run lowers the number above and, without this, says nothing else at all.
-  for (const { reason } of result.constraintsUnread) {
-    notes.push(`a documented constraint went unchecked: ${reason}`);
-  }
+  notes.push(...constraintsUnreadNotes(result));
   // What the comparison walked past. Stated at zero too, on the rule the backlog and the
   // remainder follow: a figure left unsaid is a claim that cannot fail.
   notes.push(
@@ -670,8 +653,48 @@ export function hasFinding(entry: ClassifiedEntry): boolean {
   return FINDING_CHANNELS.some((channel) => entry[channel] !== undefined);
 }
 
+/** How many documented constraints were checked, and whether any is contradicted. */
+function constraintsCheckedNote(result: CoverageResult): string[] {
+  if (result.constraintsChecked === 0) return [];
+  const hidden = result.entries.some((entry) =>
+    entry.suppressed?.some((rule) => rule.hides.includes("constraints")),
+  );
+  // "none contradicted" is a claim about the project, and a dismissal does not make it true.
+  const verdict = hidden
+    ? `${result.constraintsContradicted} contradicted and not suppressed`
+    : result.constraintsContradicted === 0
+      ? "none contradicted"
+      : `${result.constraintsContradicted} contradicted`;
+  return [
+    `${plural(result.constraintsChecked, "documented constraint", "documented constraints")} checked, ${verdict}`,
+  ];
+}
+
 /**
- * The same run, rendered down to what it found. A filter over the lines `renderReport` would print
+ * Why that figure is the figure. One line per option, because the reason already names it and a
+ * count would restate the very thing this exists to stop being the whole answer: a check that
+ * could not run lowers the number above and, without this, says nothing else at all.
+ */
+function constraintsUnreadNotes(result: CoverageResult): string[] {
+  return result.constraintsUnread.map(
+    ({ reason }) => `a documented constraint went unchecked: ${reason}`,
+  );
+}
+
+/**
+ * The inventory as its counts, with the flag that lists it. What the default report leaves out is
+ * stated, so a short one is not read as a project that uses little.
+ */
+function inventoryNote(result: CoverageResult): string {
+  const counts =
+    result.evaluated === 0
+      ? "nothing could be evaluated"
+      : `${result.used} of ${result.evaluated} evaluated APIs are in use`;
+  return `${counts}, ${result.notApplicable} not applicable and ${result.notEvaluated} not evaluated; run with --inventory to list them`;
+}
+
+/**
+ * The default report: what the run found, warnings first. A filter over the lines `renderReport` would print
  * and never a second formatter: both go through `renderGroup`, so a finding cannot reach a reader
  * worded two ways depending on which flag they passed.
  *
@@ -687,7 +710,7 @@ export function renderFindings(analysed: CoverageResult, asked: RenderOptions): 
   lines.push("");
   lines.push(
     `${paint("next-coverage", BOLD, options.colour)} ${paint(
-      `· Next.js ${options.version} · ${options.projectRoot} · findings only`,
+      `· Next.js ${options.version} · ${options.projectRoot}`,
       DIM,
       options.colour,
     )}`,
@@ -702,8 +725,14 @@ export function renderFindings(analysed: CoverageResult, asked: RenderOptions): 
 
   const found = result.entries.filter(hasFinding);
   const parts = found.map(byLevel);
-  const section = (title: string, entries: readonly ClassifiedEntry[], more: string[] = []) => {
-    const count = entries.length + more.length;
+  const attached = (entries: readonly ClassifiedEntry[]): number =>
+    entries.reduce((total, entry) => total + countAttached(entry), 0);
+  const section = (
+    title: string,
+    entries: readonly ClassifiedEntry[],
+    count: number,
+    more: readonly string[] = [],
+  ) => {
     if (count === 0) return;
     lines.push(`${paint(title, BOLD, options.colour)} (${count})`);
     lines.push(...renderGroup(entries, options, true));
@@ -714,35 +743,48 @@ export function renderFindings(analysed: CoverageResult, asked: RenderOptions): 
     lines.push("");
   };
 
-  section(
-    "Warnings",
-    parts.flatMap(({ warnings }) => warnings ?? []),
-    removedOptionNotes(result.removedOptions),
-  );
+  const warnings = parts.flatMap((part) => part.warnings ?? []);
+  const removed = removedOptionNotes(result.removedOptions);
+  section("Warnings", warnings, attached(warnings) + removed.length, removed);
   // A route the build recorded otherwise is a warning too. With none, the section only discloses.
   const contrast = renderContrast(result, options);
   const disagreed = result.contrast.findings.length > 0;
   if (disagreed) lines.push(...contrast);
-  section(
-    "Notes",
-    parts.flatMap(({ notes }) => notes ?? []),
-  );
-  section(
-    BUCKET_TITLES["would-apply"],
-    parts.flatMap(({ suggestions }) => suggestions ?? []),
-  );
+  const considered = parts.flatMap((part) => part.notes ?? []);
+  section("Notes", considered, attached(considered));
+  const suggested = parts.flatMap((part) => part.suggestions ?? []);
+  section(BUCKET_TITLES["would-apply"], suggested, suggested.length);
+  if (found.length === 0 && result.removedOptions.length === 0 && !disagreed) {
+    lines.push(
+      paint("Nothing found", BOLD, options.colour),
+      `  ${plural(result.entries.length, "API", "APIs")} examined and ${plural(result.constraintsChecked, "documented constraint", "documented constraints")} checked.`,
+      "",
+    );
+  }
   if (!disagreed) lines.push(...contrast);
 
-  const silent = result.entries.length - found.length;
   const notes: string[] = [];
   notes.push(
     found.length === 0
       ? `no entry carries a finding, of ${plural(result.entries.length, "entry examined", "entries examined")}`
       : `${plural(found.length, "entry carries", "entries carry")} a finding, of ${result.entries.length} examined`,
   );
-  if (silent > 0) {
+  notes.push(inventoryNote(result));
+  notes.push(...constraintsCheckedNote(result));
+  // One configuration built by a function can leave every check on it unread.
+  const unchecked = constraintsUnreadNotes(result);
+  notes.push(...unchecked.slice(0, 3));
+  if (unchecked.length > 3) {
+    notes.push(`and ${unchecked.length - 3} more went unchecked; --inventory says why`);
+  }
+  if (result.unresolvedValues > 0) {
     notes.push(
-      `${plural(silent, "entry is", "entries are")} not printed here: nothing is attached to them`,
+      `${plural(result.unresolvedValues, "value could", "values could")} not be read, so matching is not exhaustive`,
+    );
+  }
+  if (result.unresolvedSpecifiers > 0) {
+    notes.push(
+      `${plural(result.unresolvedSpecifiers, "import could", "imports could")} not be resolved, so that boundary is not exhaustive`,
     );
   }
   // Kept for the same reason as the withheld-heuristics line below: it says the run read less than
@@ -779,7 +821,9 @@ export function renderFindings(analysed: CoverageResult, asked: RenderOptions): 
       `${plural(result.conditionsNeedingBuild, "condition", "conditions")} could not run because there is no build to read them against`,
     );
   }
-  if (result.reopenedConditions > 0) {
+  // Both qualify what `--strict` adds, so they are said where it was asked for.
+  const strict = result.preset === "strict";
+  if (strict && result.reopenedConditions > 0) {
     notes.push(
       `${plural(result.reopenedConditions, "condition argues", "conditions argue")} from a shape a measurement refused`,
     );
@@ -787,7 +831,7 @@ export function renderFindings(analysed: CoverageResult, asked: RenderOptions): 
   // The figure that qualifies the one above it. A reopened condition may still say something; one
   // of these says only that the API is unused, which is the Used bucket read backwards. A reader
   // who finds the strict preset useless should learn why here rather than by reading every entry.
-  if (result.restatedConditions > 0) {
+  if (strict && result.restatedConditions > 0) {
     notes.push(
       `${plural(result.restatedConditions, "of those says", "of those say")} only that the API is unused`,
     );
@@ -808,7 +852,6 @@ export function renderFindings(analysed: CoverageResult, asked: RenderOptions): 
     );
   }
   notes.push(...suppressionNotes(result));
-  notes.push("run without --findings for the inventory, the client weight and the full disclosure");
   for (const note of notes) lines.push(`  ${paint(note, DIM, options.colour)}`);
 
   lines.push("");
